@@ -6,14 +6,31 @@
 \begin{document}
 
 \begin{center}
-    {\Large \textbf{Statement of Purpose}}\\[4pt]
-    {\large Ian Chi}\\[2pt]
-    Ph.D. Applicant, Department of Electrical Engineering and Computer Science\\
-    Massachusetts Institute of Technology
+  {\Large \textbf{Statement of Purpose}}\\[4pt]
+  {\large Ian Chi}\\[2pt]
+  Ph.D. Applicant, Department of Electrical Engineering and Computer Science\\
+  Massachusetts Institute of Technology
 \end{center}
 
 \vspace{1em}
 
 % Write here.
 
+Many of the first algorithms we learn, such as those for longest increasing subsequence and edit distance, are dynamic programs: they fill in a table of answers to smaller subproblems until the final answer appears. In doing so, it often takes a question whose search space is exponentially large and answers it in polynomial time. My current project asks when we can do even better: what can we conclude about a solution if we do not allow ourselves to fill in that whole table?
+
+I now work in theoretical computer science, though my academic background is in mathematics and physics. At UC Davis I earned a bachelor's degree in both subjects with high honors and wrote an undergraduate thesis advised by Martin Fraas. That work became a paper in the Journal of Mathematical Physics, ``Poincaré disk as a model of squeezed states of a harmonic oscillator.'' It describes a correspondence between squeezed states of a quantum harmonic oscillator and geometric motions on the hyperbolic disk. My advisor suggested that such a correspondence might exist; I proved it and showed that it gives a way to visualize questions in control theory. I liked that the correspondence turned an abstract relationship into something geometric that I could reason about. It was my first experience taking a suggested idea and developing it into a result of my own.
+
+I came to UC Santa Cruz for a master's degree in computer science to see whether I wanted to pursue theoretical computer science seriously. In my first quarter, taking classes with three theory professors, I knew I did.
+
+At UC Santa Cruz I work with C. Seshadhri on property testing and sublinear algorithms, with a particular focus on the longest increasing subsequence problem, one of the dynamic programs I mentioned at the start. Solving it exactly means filling in a table, and the question is how much of that table we can avoid. Michael Saks and Seshadhri showed that a list's distance from being sorted, meaning the fewest entries that must be deleted to leave it increasing, can be estimated to within a multiplicative factor as close to 1 as we like, in time polylogarithmic in the length of the list. Their algorithm is powerful but intricate, and they later sketched a simpler one. It repeatedly cuts the list at a point where few entries are out of order across the cut, follows one piece at random, and estimates that piece with a cruder version of itself, so each round sharpens the estimate.
+
+I have taken the lead in turning that idea into a complete algorithm with a full proof. The sketch relied on an oracle that did not work as originally envisioned, so I had to redesign that part of the algorithm. I also developed a different route from the additive machinery to a multiplicative estimate. Saks and Seshadhri's original algorithm runs in polylogarithmic time with a fixed constant exponent, independent of the accuracy, but the sketch lost this. Recovering it in the simpler algorithm required ideas that were absent from the sketch. The resulting algorithm is simpler than the original and takes a different approach, which we hope will generalize to other questions. A manuscript describing these results is in preparation.
+
+The longest increasing subsequence problem gives us a test case for a broader question: what properties of a dynamic program allow it to be approximated top down, without filling in the entire table? Professor Seshadhri and I are now trying to understand this. I would like to know whether there is a general framework for such approximations, or whether this problem is unusually amenable to them. The latter possibility is just as interesting to me. Understanding where these methods fail would require a different set of tools, particularly from complexity theory. More broadly, I am interested in understanding the possibilities and limitations of sublinear algorithms: what information about a problem can be recovered with limited access to its input, and what structural properties make this possible? I expect these questions to shape my PhD, and I am open to other problems across algorithms and complexity.
+
+I presented the simplified algorithm at the UC Santa Cruz theory seminar, which brings together people from across theory. This fall I have also been organizing it, from finding speakers to introducing their talks. It has been a nice way to get involved with the department outside my own research.
+
+MIT particularly appeals to me because of the breadth of its theory group and the different perspectives its faculty bring to questions about efficient computation. I am especially interested in Professor Ronitt Rubinfeld's work on property testing and sublinear algorithms, which closely connects to my current research with Professor Seshadhri. I would also be interested in learning from Professor Piotr Indyk's work on approximation and efficient algorithms, which offers a complementary perspective on designing algorithms under computational constraints. Finally, Professor Ryan Williams's work in complexity theory connects to my interest in understanding not only when efficient approximations are possible, but also what limits them. I see MIT as an opportunity to develop these interests while learning from researchers approaching related questions from different directions.
+
+After getting my PhD I plan to continue my research and hope to one day become a professor. I hope to build a research career in which I can continue working on these questions, explore their connections to neighboring areas, and eventually lead a research group of my own.
 \end{document}
