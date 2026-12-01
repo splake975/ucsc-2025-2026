@@ -13,7 +13,8 @@
 |                | aaaaaaaaaaaaaaaa | aaaaaaaaaaaaaaaaaa  | aaaaaaaaaaaaaaaaaa  | aaaaaaaaaaaaaaaaaaaaaaaa |
 Ian Tsai Yi Chi
 
+Engineering 2, 1156 High St, Santa Cruz, CA 95064
+1 Shields Ave, Davis, CA 95616 
 
-
-
+This is a recommendation request for the University of Southern California, due on Dec 15, 2026
 # other info
