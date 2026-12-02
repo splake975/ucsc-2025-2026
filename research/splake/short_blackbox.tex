@@ -1,0 +1,163 @@
+%==============================================================
+% Simplified drop-in replacement for Section \ref{sec:loss} of
+% LIS_submission_overview.tex (and it makes Subsection \ref{sec:twostage-loss}
+% unnecessary). Uses the notation of the submission: h(x) is the width of the
+% split node H(x) in which the splitter x was found.
+% Keeps the labels sec:loss, thm:loss-main, thm:distance.
+%==============================================================
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+
+% ---------- Math ----------
+\usepackage{amsmath, amssymb, amsthm, mathtools}
+\usepackage{bm, enumitem, tikz}
+
+% ---------- Figures, tables, algorithms ----------
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{caption, subcaption}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+
+% ---------- Misc ----------
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[appendix=append]{apxproof} % optional: defer proofs to appendix (remove if unwanted)
+\usepackage{hyperref}
+\usepackage[capitalise,noabbrev]{cleveref}
+\hypersetup{colorlinks=true, linkcolor=blue!60!black, citecolor=green!40!black, urlcolor=blue!60!black}
+
+% ---------- Theorem environments ----------
+\newtheoremrep{theorem}{Theorem}[section]
+\newtheoremrep{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+% ---------- Macros ----------
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\eps}{\varepsilon}
+\newcommand{\poly}{\operatorname{poly}}
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+\newcommand{\B}{\mathcal{B}}
+\newcommand{\U}{\mathcal{U}}
+\newcommand{\A}{\mathcal{A}}
+\DeclarePairedDelimiter{\abs}{\lvert}{\rvert}
+\DeclarePairedDelimiter{\ceil}{\lceil}{\rceil}
+\DeclarePairedDelimiter{\floor}{\lfloor}{\rfloor}
+
+\begin{document}
+
+\section{Multiplicative estimates from additive ones}\label{sec:loss}
+
+Write $\loss_f = n - \LIS(f)$ for the number of points outside a longest increasing subsequence of $f$, and $\varepsilon_f = \loss_f/n$ for the distance to monotonicity. This section turns any additive estimator into one whose error is a fraction $\gamma$ of $\loss_f$, plus an additive term $\varepsilon n$ whose cost is only polynomial in $1/\varepsilon$.
+
+\begin{definition}[Additive estimator]\label{def:additive}
+  An \emph{additive estimator with accuracy $\varepsilon'$} is a randomized procedure $A$ that, given a box $C$, returns a number $A(C) \in [0, \hat w(C)]$ with
+  \[
+    \big|\mathbb{E}[A(C)] - \LIS(C)\big| \;\le\; \varepsilon'\,\hat w(C),
+  \]
+  where $\hat w(C)$ is the number of indices of $C$. Let $T(\varepsilon')$ be the largest number of queries made by one call.
+\end{definition}
+
+The estimators of Sections~\ref{sec:iterate} and \ref{sec:twostage} give additive estimators. Given $C$ and a target $\varepsilon_0$, call the oracle once on $(C,C)$ and return $\min\big(\hat w(C),\ s(C)\cdot\Est_K(C)\big)$, where $s(C)$ is the oracle's estimate of the size of $C$ and $\Est_K$ uses the parameters chosen for $\varepsilon_0$. By Corollary~\ref{cor:iterate} (or Corollary~\ref{cor:twostage-iterate}), $\hat s(C)\,\mathbb{E}[\Est_K(C)]$ is within $(\varepsilon_0/2)\,\hat w(C)$ of $\LIS(C)$. Replacing $\hat s(C)$ by $s(C)$ and capping at $\hat w(C)$ costs at most $\delta\,\hat w(C) + n^{-10}\hat w(C)$ more, so the accuracy is at most $\varepsilon_0$.
+
+\subsection{The reduction}\label{sec:loss-reduction}
+
+Fix $\gamma, \varepsilon \in (0,1]$ and an additive estimator $A$ with accuracy $\gamma^2/128$. The procedure $\LEst(B)$ is Algorithm~\ref{alg:est} with universe $U = \mathbb{B}$, except that at a box $B$ with no $\mu$-splitter it returns $A(B)/\hat w(B)$ instead of $\Terminal(B,\mathbb{B})$. Its parameters are
+\[
+  \mu = \frac{\gamma}{4}, \qquad \alpha = \frac{\varepsilon\gamma}{1000\log n}, \qquad \delta = \frac{\alpha^2}{32}, \qquad \eta = \frac12 .
+\]
+They satisfy the assumptions of Section~\ref{sec:splitters}. With $U = \mathbb{B}$, the width $\hat w(B,\mathbb{B})$ is the number of indices of $B$, which is known without queries, so a correct answer is never SPARSE. A run of $\LEst(\mathbb{B})$ makes one descent and at most one call of $A$. The final estimate $X$ is $n$ times the average of $m = \lceil 2\varepsilon^{-2}\ln(2n)\rceil$ independent runs.
+
+The precision $\alpha$, which depends on $\varepsilon$, is used only by this one descent. The black box $A$ is called with accuracy $\gamma^2/128$ no matter what $\varepsilon$ is.
+
+\subsection{Analysis}\label{sec:loss-analysis}
+
+Section~\ref{sec:structure} applies with $U = \mathbb{B}$: up to probability $\delta$ we may fix the oracle answers of the descent and assume they are correct. Proposition~\ref{prop:tree} holds with $D \le 3\mu^{-1}\log n = 12\gamma^{-1}\log n$, and Lemma~\ref{lem:walk} holds, because every output lies in $[0,1]$. Fix a longest increasing subsequence $L$ of $f$. For a terminal box $B$ with corners $x$ and $y$, let
+\begin{itemize}
+  \item $N_B$ be the number of points of the strip $\st(B,\mathbb{B})$ that are not in $L$, and
+  \item $\mathrm{leak}(B) = 3\alpha\big(h(x) + h(y)\big)$, the corner term, where $h(x)$ is the width of the box in which the splitter $x$ was found ($h = 0$ at the corners of $\mathbb{B}$).
+\end{itemize}
+
+\begin{lemma}[Terminal boxes are locally far from sorted]\label{lem:loss-counts}
+  Let $B$ be a terminal box.
+  \begin{itemize}
+    \item[(a)] At most $(\gamma/3)\,N_B + \mathrm{leak}(B)$ points of $L$ lie in $\st(B,\mathbb{B})$ but not in $B$.
+    \item[(b)] If $B$ has no $\mu$-splitter, then $\hat w(B) \le \dfrac{128}{3\gamma}\big(N_B + \mathrm{leak}(B)\big)$. In particular $(\gamma^2/128)\,\hat w(B) \le (\gamma/3)\,N_B + \mathrm{leak}(B)$.
+  \end{itemize}
+\end{lemma}
+
+\begin{proof}
+  (a) The points of $L$ in the strip below $B$ violate the corner $x$ and lie in the strip over the index interval $S_x$ of Section~\ref{sec:terminal-boxes}. By Lemma~\ref{lem:splitters} for the box in which $x$ was found, their number $\ell$ satisfies $\ell \le \mu\,\hat w(S_x,\mathbb{B}) + 2\alpha\,h(x)$. The strip over $S_x$ holds these $\ell$ points of $L$ and some number $k$ of points not in $L$, so $\ell \le \mu(\ell + k) + 2\alpha h(x)$, that is $\ell \le \frac{\mu}{1-\mu}k + \frac{2}{1-\mu}\alpha h(x) \le \frac{\gamma}{3}k + 3\alpha h(x)$, since $\mu = \gamma/4 \le 1/4$. The same holds above $B$ with $y$ and $S_y$. The intervals $S_x$ and $S_y$ are disjoint, so the two counts $k$ add up to at most $N_B$.
+
+  (b) Let $\mathcal{G}_B$ be the gridchain of $G_\alpha(B,\mathbb{B})$ given by (G3) for $L \cap B$. By Lemma~\ref{lem:dichotomy}, at least $(\mu/2 - \mu^2 - 2\alpha)\,\hat w(B) \ge (\gamma/16 - 2\alpha)\,\hat w(B)$ points of the strip lie outside $\mathcal{G}_B$. Each of them is not in $L$ (at most $N_B$ points), or in $L$ but outside $B$ (at most $(\gamma/3)N_B + \mathrm{leak}(B)$ points, by (a)), or in $L \cap B$ but outside $\mathcal{G}_B$ (at most $\alpha\,\hat w(B)$ points, by (G3)). Hence
+  \[
+    \Big(\frac{\gamma}{16} - 3\alpha\Big)\hat w(B) \;\le\; \frac43\big(N_B + \mathrm{leak}(B)\big).
+  \]
+  Since $\alpha \le \gamma/1000$, the left side is at least $(\gamma/32)\,\hat w(B)$, which gives the first claim. Multiplying it by $\gamma^2/128$ and using $\gamma \le 1$ gives the second.
+\end{proof}
+
+\begin{theorem}[Loss-form estimate]\label{thm:loss-main}
+  With probability at least $1 - 1/n$, the final estimate $X$ satisfies $|X - \LIS(f)| \le \gamma\,\loss_f + \varepsilon n$. It makes at most $m\cdot\big(T(\gamma^2/128) + O(\varepsilon^{-4}\gamma^{-5}(\log n)^6)\big)$ queries.
+\end{theorem}
+
+\begin{proof}
+  \emph{One terminal box.} Let $\mathrm{out}_B$ be the output of the call reached at a terminal box $B$. We claim
+  \begin{equation}\label{eq:loss-onebox}
+    \LIS(B) - \frac{\gamma}{3}N_B - \mathrm{leak}(B) \;\le\; \hat w(B)\,\mathbb{E}[\mathrm{out}_B] \;\le\; \LIS(B) + \frac{\gamma}{3}N_B + \mathrm{leak}(B).
+  \end{equation}
+  For an EXACT box, $\hat w(B)\,\mathrm{out}_B = \LIS(B)$. For a box with no splitter, $\hat w(B)\,\mathbb{E}[\mathrm{out}_B] = \mathbb{E}[A(B)]$, which is within $(\gamma^2/128)\,\hat w(B)$ of $\LIS(B)$, and Lemma~\ref{lem:loss-counts}(b) bounds this.
+
+  \emph{Adding up.} By Proposition~\ref{prop:tree}(a) the strips of the terminal boxes partition the input points. So the numbers $N_B$ add up to $\loss_f$, and the points of $L$ in the strips add up to $\LIS(f)$. In each strip they are the points of $L \cap B$, at most $\LIS(B)$ of them, plus the points bounded in Lemma~\ref{lem:loss-counts}(a). By \eqref{eq:chain-sums} the numbers $\LIS(B)$ add up to at most $\LIS(f)$, and by \eqref{eq:thm5.1_t_bound} the leaks add up to at most $6\alpha D n$. Summing \eqref{eq:loss-onebox},
+  \[
+    \LIS(f) - \frac{2\gamma}{3}\loss_f - 12\alpha D n \;\le\; \sum_B \hat w(B)\,\mathbb{E}[\mathrm{out}_B] \;\le\; \LIS(f) + \frac{\gamma}{3}\loss_f + 6\alpha D n.
+  \]
+
+  \emph{The descent and incorrect answers.} By Lemma~\ref{lem:walk} the middle sum is within $3\delta D n$ of $n\,\mathbb{E}[\LEst(\mathbb{B})]$, and removing the assumption that the answers are correct moves the expectation by at most $\delta n$. With $D \le 12\gamma^{-1}\log n$ and $\alpha = \varepsilon\gamma/(1000\log n)$, we have $12\alpha D \le 0.144\,\varepsilon$, and $3\delta D + \delta \le 0.01\,\varepsilon$ since $\delta \le \alpha/128$. So $|n\,\mathbb{E}[\LEst(\mathbb{B})] - \LIS(f)| \le (2\gamma/3)\loss_f + \varepsilon n/4$.
+
+  \emph{Concentration.} The outputs lie in $[0,1]$, so by Hoeffding's inequality the average of the $m$ runs is within $\varepsilon/2$ of $\mathbb{E}[\LEst(\mathbb{B})]$ except with probability $2e^{-m\varepsilon^2/2} \le 1/n$.
+
+  \emph{Cost.} A run makes one call of $A$ and one descent. The descent visits at most $D + 1 \le 16\gamma^{-1}\log n$ boxes, and by Proposition~\ref{prop:oracle} with $\eta = 1/2$ each oracle call makes $O(\delta^{-2}\log n) = O(\alpha^{-4}\log n) = O(\varepsilon^{-4}\gamma^{-4}(\log n)^5)$ queries.
+\end{proof}
+
+\begin{theorem}[Distance to monotonicity]\label{thm:distance}
+  Assume $\varepsilon_f > 0$ and $n \ge 16$, let $\gamma \in (0,1]$, and let $A$ be an additive estimator with accuracy $\gamma^2/8192$. There is an algorithm that, with probability at least $1 - 1/n$, outputs $\varepsilon_{\mathrm{est}}$ with $\varepsilon_{\mathrm{est}} \le \varepsilon_f \le (1+\gamma)\,\varepsilon_{\mathrm{est}}$, using
+  \[
+    O\big(\gamma^{-2}\varepsilon_f^{-2}\log n\big)\cdot T(\gamma^2/8192) \;+\; O\big(\gamma^{-11}\varepsilon_f^{-6}(\log n)^7\big)
+  \]
+  queries.
+\end{theorem}
+
+\begin{proof}
+  For $i = 1, 2, \ldots$, run Theorem~\ref{thm:loss-main} with loss coefficient $\gamma/8$ (so $A$ needs accuracy $(\gamma/8)^2/128 = \gamma^2/8192$), additive error $\varepsilon_i = (\gamma/8)\,2^{-i}$, and $\lceil 2\varepsilon_i^{-2}\ln(2n^2)\rceil$ runs, so that round $i$ fails with probability at most $1/n^2$. Let $X_i$ be its output and $d_i = 1 - X_i/n$. Stop at the first $i$ with $d_i \ge 2\cdot 2^{-i}$, and output $\varepsilon_{\mathrm{est}} = d_i/(1+\gamma/4)$. If every round is accurate, dividing Theorem~\ref{thm:loss-main} by $n$ gives
+  \[
+    \Big(1-\frac{\gamma}{8}\Big)\varepsilon_f - \varepsilon_i \;\le\; d_i \;\le\; \Big(1+\frac{\gamma}{8}\Big)\varepsilon_f + \varepsilon_i.
+  \]
+
+  \emph{Stopping is safe.} If the loop stops at round $i$, the right side gives $(1+\gamma/8)\varepsilon_f \ge (2 - \gamma/8)2^{-i} \ge (1+\gamma/8)2^{-i}$, so $2^{-i} \le \varepsilon_f$ and $\varepsilon_i \le (\gamma/8)\varepsilon_f$. Then $(1-\gamma/4)\varepsilon_f \le d_i \le (1+\gamma/4)\varepsilon_f$, so $\varepsilon_{\mathrm{est}} \le \varepsilon_f \le \varepsilon_{\mathrm{est}}(1+\gamma/4)/(1-\gamma/4) \le (1+\gamma)\varepsilon_{\mathrm{est}}$.
+
+  \emph{The loop stops in time.} Let $j$ be the first $i$ with $2^{-i} \le \varepsilon_f/4$; then $2^{-j} > \varepsilon_f/8$. At round $j$ the left side gives $d_j \ge (7/8)\cdot 4\cdot 2^{-j} - 2^{-j}/8 \ge 2\cdot 2^{-j}$, so the loop stops by round $j < \log(8n)$, and $\varepsilon_j > \gamma\varepsilon_f/64$.
+
+  \emph{Probability and cost.} All rounds are accurate with probability at least $1 - \log(8n)/n^2 \ge 1 - 1/n$. The number of runs in round $i$ is proportional to $\varepsilon_i^{-2}$, so it grows by a factor $4$ per round, and rounds $1$ to $j$ together cost at most $4/3$ times round $j$. Insert $\varepsilon_j > \gamma\varepsilon_f/64$ into Theorem~\ref{thm:loss-main}.
+\end{proof}
+
+\paragraph{Instances.} Take $A$ from Section~\ref{sec:iterate} or Section~\ref{sec:twostage} with target $\varepsilon_0 = \gamma^2/8192$.
+\begin{itemize}
+  \item From Section~\ref{sec:iterate}, $T = (\gamma^{-1}\log n)^{O(\gamma^{-2})}$, so Theorem~\ref{thm:distance} uses $(\gamma^{-1}\log n)^{O(\gamma^{-2})}\cdot\varepsilon_f^{-6}$ queries.
+  \item From Section~\ref{sec:twostage}, one call is $(R+1)^K$ times one descent, so $T = (1/\gamma)^{O(\gamma^{-4})}\cdot(\log n)^7$, and Theorem~\ref{thm:distance} uses $(1/\gamma)^{O(\gamma^{-4})}\cdot\varepsilon_f^{-6}\cdot(\log n)^8$ queries.
+\end{itemize}
+In both, $\varepsilon_f$ enters only through the single descent of the reduction and the number of runs, never through the black box. That is why its degree is an absolute constant.
+
+\end{document}
