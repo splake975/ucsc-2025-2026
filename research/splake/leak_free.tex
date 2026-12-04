@@ -1,0 +1,1054 @@
+\documentclass[11pt]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage[margin=1in]{geometry}
+\usepackage{enumitem}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{lmodern}
+\usepackage{float}
+\usepackage{algorithm}
+\usepackage[noend]{algpseudocode}
+\usepackage{tikz}
+\usetikzlibrary{patterns}
+\algrenewcommand{\algorithmiccomment}[1]{\hfill\textit{// #1}}
+
+\allowdisplaybreaks
+\emergencystretch=3em
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{topsep=0.2em,itemsep=0.2em}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+
+\DeclareMathOperator{\LIS}{LIS}
+\DeclareMathOperator{\loss}{loss}
+\DeclareMathOperator{\Est}{Est}
+\DeclareMathOperator{\REst}{REst}
+\DeclareMathOperator{\Test}{Test}
+\DeclareMathOperator{\Terminal}{Terminal}
+\DeclareMathOperator{\st}{st}
+\DeclareMathOperator{\BL}{BL}
+\DeclareMathOperator{\TR}{TR}
+\DeclareMathOperator{\viol}{viol}
+
+\title{LIS simplified}
+\author{Michael Saks, C Seshadhri, Ian Chi}
+\date{}
+
+\numberwithin{equation}{section}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+  Given query access to an array $f$ of length $n$ and $\delta \in (0,1]$, we estimate the length of the longest increasing subsequence of $f$ within $\delta n$, with probability at least $1 - 1/n$, in time $(\delta^{-1}\log n)^{O(1/\delta)}$. With a two-phase descent, the same estimate uses $(1/\delta)^{O(1/\delta^2)}\cdot(\log n)^{8}$ queries and $(1/\delta)^{O(1/\delta^2)}\cdot(\log n)^{8}\log\log n$ time. A black-box reduction turns either estimator into an estimate of the distance to monotonicity $\varepsilon_f$ within a factor $1+\gamma$, with no additive error. It runs one descent whose splitters are tested at every scale with relative accuracy, and calls the additive estimator, with accuracy of order $\gamma^2$, on the box where the descent stops. The expected output is within $\gamma(n - \LIS(f))$ of $\LIS(f)$, with no additive term, and $\varepsilon_f$ enters only through the number of runs. With the two-phase descent inside, the estimate of $\varepsilon_f$ uses $(1/\gamma)^{O(\gamma^{-4})}\cdot\varepsilon_f^{-1}\cdot(\log n)^8$ queries; any algorithm needs $\Omega(1/\varepsilon_f)$. The algorithm and its analysis are a simplification of [TODO: cite the original paper].
+\end{abstract}
+
+%==============================================================
+\section{Introduction and overview}\label{sec:overview}
+
+The input is an array $f$ of length $n$, read by queries; a query at index $i$ returns $f(i)$. $\LIS(f)$ is the length of a longest increasing subsequence of $f$, and $\varepsilon_f = (n - \LIS(f))/n$, the \emph{distance to monotonicity}, is the fraction of entries that must be changed to make $f$ sorted. We give sublinear-time estimates of both.
+
+\paragraph{Relation to Saks and Seshadhri.} [TODO: citation and further related work.] Saks and Seshadhri estimate $\LIS(f)$ within $\delta n$ in time $(1/\delta)^{O(1/\delta)}(\log n)^c$ for an absolute constant $c$, and estimate $\varepsilon_f$ within a factor $1+\tau$ in time $(1/(\varepsilon_f\tau))^{O(1/\tau)}(\log n)^c$. This paper simplifies their algorithm and analysis. Our additive bounds are weaker: the first has $\log n$ in the base of the exponential, and the second has exponent $O(1/\delta^2)$ instead of $O(1/\delta)$. For the distance to monotonicity, writing $\gamma$ for their $\tau$, their bound is $(1/\gamma)^{O(1/\gamma)}\cdot(1/\varepsilon_f)^{O(1/\gamma)}\cdot(\log n)^c$, in which the degree of the polynomial in $1/\varepsilon_f$ grows with $1/\gamma$. Ours is $(1/\gamma)^{O(\gamma^{-4})}\cdot\varepsilon_f^{-1}\cdot(\log n)^8$: linear in $1/\varepsilon_f$, which is optimal (Proposition~\ref{prop:lower}), at the price of a worse dependence on $\gamma$.
+
+\subsection{Results}\label{sec:results}
+
+All estimates below are correct with probability at least $1 - 1/n$. An estimate has \emph{additive error} $a$ if it is within $a$ of the true value, a fixed amount regardless of how large the true value is. It has \emph{multiplicative error} $1+\gamma$ if it is within a factor $1+\gamma$ of the true value, so the allowed error shrinks with the true value.
+\begin{itemize}
+  \item \emph{Additive estimate of $\LIS(f)$} (Theorem~\ref{thm:main}). For $\delta \in (0,1]$, an estimate within $\delta n$ of $\LIS(f)$, in time $(\delta^{-1}\log n)^{O(1/\delta)}$.
+  \item \emph{Two-phase descent} (Theorem~\ref{thm:twostage-main}). The same estimate with the exponent of $\log n$ an absolute constant: $(1/\delta)^{O(1/\delta^2)}\cdot(\log n)^8$ queries and one more factor $\log\log n$ in the running time, which comes from sorting the samples drawn by the oracle, not from additional queries.
+  \item \emph{Additive to loss} (Theorem~\ref{thm:loss-bias} and Corollary~\ref{cor:loss-form}). Let $A$ be any additive estimator with accuracy $c_0\gamma^2$, for a small absolute constant $c_0$: given an array $g$ of length $N$, it estimates $\LIS(g)$ within $c_0\gamma^2 N$ in expectation. One descent and one call of $A$ give a random number whose expectation, times $n$, is within $\gamma(n - \LIS(f))$ of $\LIS(f)$, with no additive term. Averaging $O(\delta^{-2}\log n)$ runs estimates $\LIS(f)$ within $\gamma(n - \LIS(f)) + \delta n$.
+  \item \emph{Distance to monotonicity} (Theorem~\ref{thm:distance-main}). Averaging $O(\gamma^{-2}\varepsilon_f^{-1}\log n)$ runs of the same descent, with a doubling search over the number of runs, gives $\varepsilon_{\mathrm{est}}$ with $\varepsilon_{\mathrm{est}} \le \varepsilon_f \le (1+\gamma)\varepsilon_{\mathrm{est}}$, with no additive error. With the estimator of Theorem~\ref{thm:main} as $A$ this uses $(\gamma^{-1}\log n)^{O(\gamma^{-2})}\cdot\varepsilon_f^{-1}$ queries, and with that of Theorem~\ref{thm:twostage-main} it uses $(1/\gamma)^{O(\gamma^{-4})}\cdot\varepsilon_f^{-1}\cdot(\log n)^8$ queries. Any algorithm needs $\Omega(1/\varepsilon_f)$ queries (Proposition~\ref{prop:lower}).
+\end{itemize}
+
+\subsection{Technical overview}\label{sec:technical-overview}
+
+Think of $f$ as the $n$ points $(i,f(i))$ in the plane. An increasing subsequence is a set of points rising from left to right, and two points \emph{violate} each other if one lies strictly left of and above the other. The algorithm works on axis-parallel boxes. For a box $B$ inside a larger box $U$, the \emph{strip} of $B$ is the set of points of $U$ whose index lies in the index range of $B$, and the \emph{width} of $B$ is the number of points in its strip.
+
+\paragraph{The idea: boosting.} We build estimators $\Est_0,\dots,\Est_K$; each takes a box and estimates the length of a longest increasing sequence inside it, as a fraction of the number of points in the box. $\Est_0$ always returns $0$, so its error is the whole box. Each level calls the one below it, the \emph{weaker estimator}, and shrinks this error, the \emph{primary error} $\tau$, by a factor $1-\Theta(\tau)$, so $K = O(1/\delta)$ levels bring it below $\delta$. The rest of the overview answers two questions: how one level shrinks $\tau$, and how to keep the cost of a level small, since that cost is multiplied across the $K$ levels.
+
+\paragraph{One level.} A call $\Est_t(U)$ has two phases.
+\begin{itemize}
+  \item \emph{Descend.} At the current box $B$, look for a \emph{splitter}: a point $x$ with a constant fraction of the strip on each side (balanced), such that near $x$ at most a $\mu$ fraction of the points violate $x$ (safe). If one exists, move to the box below-left of $x$ or the box above-right of $x$, chosen at random with probability proportional to width, and repeat.
+  \item \emph{Solve the terminal box.} When $B$ has no splitter, lay a grid over $B$, run $\Est_{t-1}$ on every \emph{gridbox} (a box between two consecutive column lines, bounded above and below by row lines), and find by dynamic programming the \emph{gridchain} (a chain of gridboxes, one in each column, rising from left to right) with the largest total estimate.
+\end{itemize}
+Splitting at $x$ commits to sequences through $x$, which loses only the points that violate $x$, and safety keeps these to a $\mu$ fraction. The descent follows only one side of each split, so a call does not branch. Because each step is taken with probability proportional to estimated width, the expected output equals, up to an error from the width estimates, the width-weighted sum of the answers at \emph{all} leaves of the tree of splits, although only one path is visited (Lemma~\ref{lem:walk}).
+
+\paragraph{Why the error shrinks: the dichotomy.} The key fact is the dichotomy lemma (Lemma~\ref{lem:dichotomy}): if $B$ has no splitter, every gridchain of $B$ misses about a $\mu/2$ fraction of the strip. Where such a chain turns a corner on a column line away from the sides of $B$, the corner is balanced, so, having failed to be a splitter, it is unsafe: many nearby points violate it, and these lie off the chain. Now fix a longest increasing sequence $L$ and a terminal box $B$. Count the error at $B$ point by point over its strip. The points of the strip in the gridchain followed by $L$ are where $\Terminal$ relies on $\Est_{t-1}$, and each contributes the old error $\tau$. Every other point contributes only $\mu$, the loss at the splitters that cut $B$ out. By the dichotomy, the average error per point drops to about $\tau - (\tau-\mu)\mu/2$. A larger $\mu$ lowers this average in each terminal box but loses more at each splitter, and $\mu = \tau/4$ balances the two, giving $\tau(1-\Theta(\tau))$ (Theorem~\ref{thm:onelevel}). In short, either a box can be split cheaply, or every gridchain misses a constant fraction of its strip, and the weaker estimator is needed on only part of it.
+
+\paragraph{The cost, and where $\log n$ enters.} A call of $\Est_t$ makes one descent and calls $\Est_{t-1}$ on every gridbox of one terminal box, about $R$ calls, so the total cost is about $R^K$ times the cost of a descent. Only the descent calls the oracle, so the cost of sampling is paid once per call rather than multiplied across levels. $R$ is polynomial in $1/\alpha$, where $\alpha$ is the grid precision. The same grid limits how accurately safety can be tested: the points violating a splitter can exceed the $\mu$ fraction by about $\alpha$ times the width of its box, the \emph{leak} of the splitter (Lemma~\ref{lem:splitters}). Splitters at one depth of the descent lie in disjoint boxes, and there are $O(\mu^{-1}\log n)$ depths, so the leaks total $O(\alpha\mu^{-1}\log n)\cdot n$. Keeping this below $\delta n$ forces $\alpha \approx \delta^{O(1)}/\log n$, so $\log n$ appears in $R$, and hence in the base of the exponential (Theorem~\ref{thm:main}).
+
+\paragraph{Removing $\log n$ from the exponent.} Only the leaks need $\alpha \approx 1/\log n$; $\Terminal$ could use a coarser grid. The two-phase descent (Section~\ref{sec:twostage}) searches with a fine grid until a search first fails, at a box $A$. Inside $A$ it searches with a coarse grid, and also stops once a box is much narrower than $A$. Only about $\mu^{-1}\log\log n$ depths use the coarse grid, so its precision need only be about $1/\log\log n$, and $\Terminal$ always uses it. Since $(\log\log n)^{O(K)}$ is at most $\log n$ plus a function of $\delta$ (Lemma~\ref{lem:loglog}), $\log n$ leaves the exponent. The price is paid in the dichotomy step. A box where the descent stopped for being narrow had no failed search, so the dichotomy lemma says nothing about it. It uses the failed fine search of $A$ instead (Corollary~\ref{cor:small-rounding}), which forces about a $\mu$ fraction of the strip of $A$ off the gridchains. These points may all lie inside the coarse boxes of $A$, whose own failed searches already account for them, so the two bounds cannot be added. Instead we take the better of the two. If the coarse boxes cover at least about a $\mu$ fraction of $A$, their own failed searches force about a $\mu^2$ fraction of $A$ off the gridchains. If they cover less, they are too narrow to hold all the points forced off by the fine search. Either way about a $\mu^2$ fraction of $A$ is off the gridchains, so the primary error shrinks by a factor $1-\Theta(\mu^2)$ per level (Lemma~\ref{lem:twostage-savings}), so $O(1/\delta^2)$ levels are needed (Theorem~\ref{thm:twostage-main}).
+
+\paragraph{From additive to multiplicative error.} An additive error $\delta n$ in $\LIS(f)$ says nothing about $\varepsilon_f$ when $\varepsilon_f < \delta$, and asking for $\delta \approx \gamma\varepsilon_f$ directly would put $1/\varepsilon_f$ in the exponent. The leaks are what stand in the way: they are an absolute error, present even when the strip is sorted. So for the distance to monotonicity we use a descent without leaks (Section~\ref{sec:lossform}). Its candidate splitters are input points, and safety is tested on every dyadic interval next to the candidate, each with a sample drawn from that interval, so the test has relative accuracy at every scale. An accepted splitter is violated by at most an $O(\mu)$ fraction of \emph{every} interval next to it, so the points of $L$ lost when a box is cut out are an $O(\mu)$ fraction of the points outside $L$ in the same strip (Lemma~\ref{lem:cut}). If no candidate passes, a constant fraction of the indices of the box are \emph{bad}, and a greedy covering shows that an $\Omega(\mu)$ fraction of the strip lies outside $L$ (Lemma~\ref{lem:bad-count}). This is a version of the dichotomy measured in loss rather than width, and it has no grid and no error term. On a box where the search fails we call an additive estimator with accuracy only $\Theta(\gamma^2)$; with $\mu \approx \gamma$, its error is a $\gamma$ fraction of the points of the strip outside $L$. So the expected output is within $\gamma(n - \LIS(f))$ of $\LIS(f)$ with no additive term (Theorem~\ref{thm:loss-bias}), and $\varepsilon_f$ enters only through the number of runs. One minus the output has variance $O(\varepsilon_f)$, so $O(\gamma^{-2}\varepsilon_f^{-1}\log n)$ runs suffice, and a doubling search finds this number without knowing $\varepsilon_f$ (Section~\ref{sec:distance}).
+
+\subsection{Organization}
+
+Section~\ref{sec:prelim} fixes notation and Section~\ref{sec:oracle} states the oracle, which is implemented in Appendix~\ref{app:oracle}. Section~\ref{sec:splitters} proves the dichotomy lemma, Section~\ref{sec:algorithm} gives the algorithm, Section~\ref{sec:analysis} analyzes one level and Section~\ref{sec:iterate} iterates the levels. Section~\ref{sec:twostage} gives the two-phase descent. Section~\ref{sec:distance-overview} states the multiplicative estimate of the distance to monotonicity and the lower bound; Section~\ref{sec:lossform} gives the descent without leaks and its loss-form guarantee, and Section~\ref{sec:distance} turns it into the multiplicative estimate.
+
+%==============================================================
+\section{Preliminaries}\label{sec:prelim}
+
+\paragraph{Input.} The input is an array $f$ on the indices $1,\dots,n$ with integer values; a query at index $i$ returns $f(i)$. We view $f$ as the set of $n$ \emph{input points} $(i, f(i))$ in the plane. Coordinate 1 of a point is its \emph{index} and coordinate 2 its \emph{value}. Without loss of generality the values are distinct: replacing $f(i)$ by $(n+1)\cdot f(i) + i$ makes them distinct, and the increasing sequences of the new array are exactly the nondecreasing sequences of $f$. Two points \emph{violate} each other if one lies strictly to the left of and strictly above the other. An \emph{increasing sequence} is a set of input points no two of which violate each other. Logarithms are to base 2, and $\ln$ is the natural logarithm. We do not optimize constants; where a small absolute constant appears, we state a value that suffices.
+
+\paragraph{Boxes.} A \emph{box} is an axis-parallel rectangle, possibly of zero width or height, whose sides lie at half-integer coordinates; thus no input point lies on the boundary of a box. For a box $B$, $1(B)$ denotes its set of indices (an interval) and $2(B)$ its interval of values. We fix a bounding box $\mathbb{B}$ that contains all input points. For a point $x$ of $B$, possibly on its boundary, $\BL(B,x)$ is the box spanned by the bottom-left corner of $B$ and $x$, and $\TR(B,x)$ is the box spanned by $x$ and the top-right corner of $B$. For a set $Y$ of points, $\LIS(Y)$ is the largest size of an increasing sequence contained in $Y$.
+
+A \emph{chain of boxes} is a sequence of boxes in which the bottom-left corner of each box is the top-right corner of the previous one. The chain \emph{spans} $B$ if it starts at the bottom-left corner of $B$ and ends at its top-right corner; its boxes then lie in $B$. Input points in different boxes of a chain do not violate each other.
+
+\paragraph{Strips, sizes and widths.} An \emph{index interval} is a set of consecutive indices. For boxes $B \subseteq U$ and an index interval $I \subseteq 1(U)$ we use the following quantities. Hats denote true values; estimates returned by the oracle carry no hat.
+\begin{itemize}
+  \item $\st(B,U)$, the \emph{$U$-strip} of $B$, is the box $1(B)\times 2(U)$. Similarly $\st(I,U) = I \times 2(U)$.
+  \item $\hat s(B)$, the \emph{size} of $B$, is the number of input points in $B$.
+  \item $\hat w(B,U)$, the \emph{width} of $B$, is the number of input points of $U$ whose index lies in $1(B)$, that is $\hat s(\st(B,U))$. Similarly $\hat w(I,U) = \hat s(\st(I,U))$.
+  \item $\hat w(B) = \hat w(B,\mathbb{B})$, the \emph{global width} of $B$, is the number of indices in $1(B)$. It is known without queries.
+\end{itemize}
+Size and width differ when the strip of $B$ has many points above or below $B$, as for a box with a long index range and a short value range. The analysis bounds errors by widths rather than sizes, for two reasons. If a chain of boxes spans $B$, the widths of its boxes add up to the width of $B$ (equation~\eqref{eq:chain-sums} below), while their sizes can add up to much less. And the points of a longest increasing sequence that are lost when a box is cut out lie in its strip, not in the box. Slack is measured in global width, which is known without queries.
+
+Note that $\hat w(U,U) = \hat s(U) \le \hat w(U)$. If a chain of boxes spans $B \subseteq U$, then the $U$-strips of its boxes partition $\st(B,U)$, and a union of increasing sequences of its boxes is increasing. Hence, summing over the boxes $C$ of the chain,
+\begin{equation}\label{eq:chain-sums}
+  \sum_C \hat w(C,U) = \hat w(B,U), \qquad \sum_C \hat w(C) = \hat w(B), \qquad \sum_C \LIS(C) \le \LIS(B).
+\end{equation}
+
+\paragraph{Grids.} A \emph{grid} of a box $B$ consists of \emph{column lines} $c_0 < c_1 < \cdots < c_r$ and \emph{row lines} $y_0 < y_1 < \cdots < y_q$, all at half-integers, where $c_0$ and $c_r$ are the left and right sides of $B$ and $y_0$ and $y_q$ are its bottom and top. \emph{Column $k$} is the index interval between $c_{k-1}$ and $c_k$, and a \emph{grid interval} is a union of consecutive columns. A \emph{gridpoint} is a point $(c_k, y_l)$.
+
+A \emph{gridbox} is a box with bottom-left corner $(c_{k-1}, y_l)$ and top-right corner $(c_k, y_{l'})$ for some column $k$ and some $l \le l'$. It lies in a single column and may have zero height. A \emph{gridchain} is a chain of $r$ gridboxes, one in each column, spanning $B$. For a set $\mathcal{G}$ of gridboxes, $\hat s(\mathcal{G})$ denotes the total size of its gridboxes.
+
+%==============================================================
+\section{The oracle}\label{sec:oracle}
+
+The algorithm reads the input only through an oracle. Given boxes $B \subseteq U$, the oracle returns information about the strip $\st(B,U)$. It has two parameters, a \emph{sampling accuracy} $\sigma \in (0,1)$ and a \emph{density threshold} $\eta \in (0,1)$, and a \emph{width cutoff} $\omega = \lceil 2/(\eta\sigma) \rceil$ defined from them.
+
+\begin{proposition}[Oracle]\label{prop:oracle}
+  Given boxes $B \subseteq U$, the oracle uses fresh random bits and returns one of three answers.
+  \begin{itemize}
+    \item EXACT, returned exactly when $\hat w(B) \le \omega$: the list of input points in $\st(B,U)$.
+    \item SPARSE: a certificate that $\hat w(B,U) < 2\eta\cdot\hat w(B)$.
+    \item DENSE: a certificate that $\hat w(B) > \omega$ and $\hat w(B,U) \ge (\eta/2)\cdot\hat w(B)$, together with the following.
+      \begin{itemize}
+        \item (O1) \emph{Sizes.} For every box $C \subseteq \st(B,U)$, an estimate $s(C) \ge 0$ with $|s(C) - \hat s(C)| \le \sigma\cdot\hat w(B,U)$.
+        \item (O2) \emph{Grids.} For every precision $\alpha$ with $32\sigma \le \alpha^2 \le 1$, a grid $G_\alpha(B,U)$ of $B$ with the properties (G1)--(G4) below.
+      \end{itemize}
+  \end{itemize}
+  With probability at least $1 - n^{-10}$ the answer is \emph{correct}: its certificate is true and, for DENSE, (O1) and (O2) hold. An EXACT answer makes at most $\omega$ queries and is always correct. Any other answer makes $O(\eta^{-2}\log n + \eta^{-1}\sigma^{-2}\log n)$ queries, and all its estimates and grids are computed from these queries.
+\end{proposition}
+
+The proof is in Appendix~\ref{app:oracle}. A DENSE certificate gives $\hat w(B,U) \ge (\eta/2)\omega \ge 1/\sigma$; this is the only use of $\omega$ in the analysis. For a box $C \subseteq B$ and an index interval $I \subseteq 1(B)$ we write $w(C,U) = s(\st(C,U))$ and $w(I,U) = s(\st(I,U))$ for the estimated widths. For an EXACT answer all counts in $\st(B,U)$ are known, and there we set $s = \hat s$ and $w = \hat w$.
+
+The grid $G_\alpha(B,U)$ of precision $\alpha$ has the following properties.
+\begin{itemize}
+  \item (G1) \emph{Columns.} The grid has $r$ columns, where $2/\alpha \le r \le 3/\alpha$, and every column $I$ satisfies $(1 - \alpha/4)\cdot\hat w(B,U)/r \le \hat w(I,U) \le (1 + \alpha/4)\cdot\hat w(B,U)/r$. In particular $\hat w(I,U) \le \alpha\cdot\hat w(B,U)$.
+  \item (G2) \emph{Rows.} The values strictly between two consecutive row lines form a \emph{row gap}. At most $(\alpha^2/4)\cdot\hat w(B,U)$ points of $\st(B,U)$ have values in any one row gap.
+  \item (G3) \emph{Grid approximation.} For every increasing sequence $L$ of input points in $B$, some gridchain contains all but at most $\alpha\cdot\hat w(B,U)$ points of $L$.
+  \item (G4) \emph{Size.} There are at most $3/\alpha$ columns and at most $20/\alpha^2$ row lines. Hence a column contains at most $210\,\alpha^{-4}$ gridboxes, and the grid at most $630\,\alpha^{-5}$.
+\end{itemize}
+
+%==============================================================
+\section{Splitters and the dichotomy lemma}\label{sec:splitters}
+
+Throughout this section $B \subseteq U$ are boxes with a DENSE answer. Three parameters appear: the \emph{safety fraction} $\mu \in (0,1/4]$, the grid precision $\alpha \le 1/4$, and the sampling accuracy $\sigma$, with $32\sigma \le \alpha^2$ and $\sigma \le \mu/4$. They are chosen in this order, $\alpha$ much smaller than $\mu$ and $\sigma$ last (Section~\ref{sec:iterate}).
+
+\begin{definition}[Splitters]\label{def:splitter}
+  Let $x$ be a point of $B$. An index interval $I \subseteq 1(B)$ is \emph{adjacent} to $x$ if $1(x)$ is one of its endpoints. Let $V(x,I)$ be the part of $\st(I,U)$ that violates $x$: the half strip below $x$ if $I$ is adjacent to the right of $x$, and the half strip above $x$ if $I$ is adjacent to the left of $x$. $V(x,I)$ is a box, and $\viol(x,I) = \hat s(V(x,I))$ is the number of points of $\st(I,U)$ that violate $x$. Now let $x$ be a gridpoint of $G_\alpha(B,U)$, not on the left or right side of $B$.
+  \begin{itemize}
+    \item $x$ is \emph{$\mu$-safe} if $s(V(x,I)) \le \mu\cdot w(I,U)$ for every grid interval $I$ adjacent to $x$: in estimated counts, at most a $\mu$ fraction of the strip over $I$ violates $x$.
+    \item For $c > 0$, $x$ is \emph{$c$-balanced} if $w(\BL(B,x),U) \ge c\cdot w(B,U)$ and $w(\TR(B,x),U) \ge c\cdot w(B,U)$.
+    \item $x$ is a \emph{$\mu$-splitter} if it is $\mu$-safe and $\mu$-balanced.
+  \end{itemize}
+\end{definition}
+
+Both conditions use only the estimates of (O1), so the algorithm can test them. The next two lemmas state what they imply for true counts. In Lemma~\ref{lem:splitters}, the term $2\alpha\cdot\hat w(B,U)$ by which $\viol(x,I)$ may exceed the $\mu$ fraction is the \emph{leak} of $x$.
+
+\begin{lemma}[Splitter guarantees]\label{lem:splitters}
+  Let $x$ be a $\mu$-splitter of $G_\alpha(B,U)$. For every index interval $I \subseteq 1(B)$ adjacent to $x$, $\viol(x,I) \le \mu\cdot\hat w(I,U) + 2\alpha\cdot\hat w(B,U)$. Moreover, at least $(\mu/2)\cdot\hat w(B,U)$ points of $\st(B,U)$ lie strictly on each side of $x$.
+\end{lemma}
+
+\begin{proof}
+  Let $J$ be the largest grid interval contained in $I$ and adjacent to $x$ (possibly empty). Since $x$ is $\mu$-safe, (O1) gives $\viol(x,J) \le s(V(x,J)) + \sigma\hat w(B,U) \le \mu(\hat w(J,U) + \sigma\hat w(B,U)) + \sigma\hat w(B,U) \le \mu\hat w(J,U) + 2\sigma\hat w(B,U)$. The indices of $I$ outside $J$ lie in a single column, which holds at most $\alpha\cdot\hat w(B,U)$ points by (G1). Since $2\sigma \le \alpha$, this proves the first statement. Since $x$ is $\mu$-balanced, (O1) gives at least $(\mu(1-\sigma) - \sigma)\cdot\hat w(B,U) \ge (\mu/2)\cdot\hat w(B,U)$ points of $\st(B,U)$ strictly on each side of $x$, because $\sigma \le \mu/4$.
+\end{proof}
+
+\begin{lemma}[Dichotomy]\label{lem:dichotomy}
+  If $G_\alpha(B,U)$ has no $\mu$-splitter, then every gridchain $\mathcal{G}$ of $G_\alpha(B,U)$ satisfies
+  \[
+    \hat s(\mathcal{G}) \;\le\; \Big(1 - \frac{\mu}{2} + \mu^2 + 2\alpha\Big)\,\hat w(B,U).
+  \]
+\end{lemma}
+
+\begin{proof}
+  For each column line strictly inside $B$, the gridboxes of $\mathcal{G}$ on its two sides meet at a gridpoint on that line, the \emph{corner} of $\mathcal{G}$ on that line. The gridboxes of $\mathcal{G}$ to the right of a corner lie above it and those to its left lie below it. So the points that violate a corner, in the strip of a grid interval adjacent to it, lie outside $\mathcal{G}$: below its gridboxes on the right, above them on the left.
+
+  Call a column line \emph{central} if at least $(\mu + 2\sigma)\cdot\hat w(B,U)$ points of $\st(B,U)$ lie on each side of it. By (O1), a gridpoint on a central line is $\mu$-balanced, so the corner of $\mathcal{G}$ on a central line is not $\mu$-safe: some grid interval adjacent to it, its \emph{certificate}, has $s(V) > \mu\cdot w(\text{certificate},U)$. By (O1) twice,
+  \begin{equation}\label{eq:certificate-viol}
+    \viol(\text{corner},\ \text{certificate}) \;>\; \mu\,\hat w(\text{certificate},U) - 2\sigma\,\hat w(B,U).
+  \end{equation}
+  The central lines form a contiguous block. By (G1), one column adds at most $\alpha\cdot\hat w(B,U)$ points, so at most $(\mu + 2\sigma + \alpha)\cdot\hat w(B,U)$ points lie left of the leftmost central line, and the same on the right of the rightmost. Hence the columns between them (the \emph{block}) hold at least $(1 - 2\mu - 4\sigma - 2\alpha)\cdot\hat w(B,U)$ points.
+
+  \emph{Disjoint certificates.} Among the central corners whose certificate lies to their right, take the leftmost, and then repeatedly the leftmost one whose line is not in the closure of a certificate already chosen; do the same from right to left for the corners whose certificate lies to their left. On each side the chosen certificates are pairwise disjoint, and every central line lies in the closure of a chosen certificate. The violating half strips of right-side certificates lie in disjoint strips below $\mathcal{G}$, and those of left-side certificates above it, so all are disjoint and miss $\mathcal{G}$. With $r$ the number of columns, at most $2r$ certificates are chosen, and \eqref{eq:certificate-viol} gives
+  \begin{equation}\label{eq:chain-size-bound}
+    \hat s(\mathcal{G}) \;\le\; \hat w(B,U) - \mu\!\!\sum_{\text{chosen certificates } I}\!\!\hat w(I,U) + 4r\sigma\,\hat w(B,U).
+  \end{equation}
+
+  \emph{Covering.} Every central line lies in the closure of a chosen certificate, so no two adjacent columns of the block are both uncovered, and at least $\lfloor b/2\rfloor$ of the $b$ block columns are covered. By (G1), the ratio of the widths of any two columns is at least $(1-\alpha/4)/(1+\alpha/4) \ge 1 - \alpha/2$, and rounding down loses at most half a column, at most $\hat w(B,U)/(2r) \le (\alpha/4)\hat w(B,U)$ points. So
+  \begin{align*}
+    \sum_{\text{chosen certificates } I}\hat w(I,U) &\ge \tfrac12\Big(1-\tfrac{\alpha}{2}\Big)\big(1-2\mu-4\sigma-2\alpha\big)\hat w(B,U) - \tfrac{\alpha}{4}\,\hat w(B,U)\\
+    &\ge \Big(\tfrac12 - \mu - 1.5\alpha - 2\sigma\Big)\hat w(B,U).
+  \end{align*}
+  Inserting this into \eqref{eq:chain-size-bound} gives $\hat s(\mathcal{G}) \le (1 - \mu/2 + \mu^2)\hat w(B,U) + (1.5\mu\alpha + 2\mu\sigma + 4r\sigma)\hat w(B,U)$, and since $\mu \le 1/4$, $r \le 3/\alpha$ and $32\sigma \le \alpha^2$, the last term is at most $2\alpha\cdot\hat w(B,U)$.
+\end{proof}
+
+%==============================================================
+\section{The boosting algorithm}\label{sec:algorithm}
+
+The algorithm builds estimators $\Est_0, \Est_1, \dots, \Est_K$. Each maps a box $C$ to a number in $[0,1]$, and $\Est_t(C)\cdot\hat s(C)$ approximates $\LIS(C)$. The base case is $\Est_0(C) = 0$. For $t \ge 1$, $\Est_t(C) = \Est_t(C,C)$, where $\Est_t(B,U)$, defined below, calls the \emph{weaker estimator} $\Est_{t-1}$. Level $t$ has a safety fraction $\mu$ and a grid precision $\alpha$, fixed in Section~\ref{sec:iterate}.
+
+Algorithms~\ref{alg:est} and \ref{alg:terminal} give the two procedures of level $t$. The number $\kappa$ of runs per gridbox is fixed in Lemma~\ref{lem:terminal}. The final estimate runs $\Est_K(\mathbb{B})$ independently $m$ times and outputs $n$ times the average of the outputs.
+
+\begin{algorithm}[htb]
+  \caption{$\Est_t(B,U)$, for boxes $B \subseteq U$. Output: a number in $[0,1]$.}\label{alg:est}
+  \begin{algorithmic}[1]
+    \State Call the oracle on $(B,U)$.
+    \If{the answer is EXACT}
+    \State \Return $\LIS(B)/\hat w(B,U)$ \Comment{$0$ if $\hat w(B,U) = 0$}
+    \ElsIf{the answer is SPARSE}
+    \State \Return $0$
+    \EndIf
+    \State Search the gridpoints of $G_\alpha(B,U)$ for a $\mu$-splitter.
+    \If{there is no $\mu$-splitter}
+    \State \Return $\Terminal(B,U)$
+    \EndIf
+    \State $x \gets$ the $\mu$-splitter of smallest index, ties broken by value \Comment{the \emph{splitter}}
+    \State With probability $\min\big(1,\ w(\BL(B,x),U)/w(B,U)\big)$: \Return $\Est_t(\BL(B,x),U)$
+    \State Otherwise: \Return $\Est_t(\TR(B,x),U)$
+  \end{algorithmic}
+\end{algorithm}
+
+\begin{algorithm}[htb]
+  \caption{$\Terminal(B,U)$, for boxes $B \subseteq U$ with a DENSE answer.}\label{alg:terminal}
+  \begin{algorithmic}[1]
+    \For{every gridbox $G$ of $G_\alpha(B,U)$}
+    \State $\xi_G \gets$ the average output of $\kappa$ runs of $\Est_{t-1}(G)$ with fresh random bits
+    \EndFor
+    \State Compute, by dynamic programming, the maximum of $\sum_{G\in\mathcal{G}} \xi_G\, s(G)$ over gridchains $\mathcal{G}$ of $G_\alpha(B,U)$.
+    \State \Return the minimum of $1$ and this maximum divided by $w(B,U)$
+  \end{algorithmic}
+\end{algorithm}
+
+The chain of recursive calls of Algorithm~\ref{alg:est}, up to the box where it returns, forms the \emph{descent}: a single path from $B$ through smaller and smaller boxes. Every call uses fresh random bits and nothing is stored between calls. The descent moves only to strictly smaller boxes, since the splitter is not on the left or right side of $B$, so a call of $\Est_t$ calls the oracle at most once on each box. $\Terminal$ weighs a gridbox $G$ by the estimate $s(G)$ from the answer for $(B,U)$ and makes no oracle calls of its own. For $t = 1$, $\Terminal$ outputs $0$.
+
+%==============================================================
+\section{Analysis of one level}\label{sec:analysis}
+
+This section analyzes one call $\Est_t(U) = \Est_t(U,U)$ for a fixed level $t \ge 1$ and a fixed box $U$. We assume that the weaker estimator satisfies, for some \emph{primary error} $\tau \in (0,1]$, some \emph{slack} $\beta \ge 0$ and every box $C$,
+\begin{equation}\label{eq:5.1}
+  \LIS(C) - \tau\,\hat s(C) - \beta\,\hat w(C) \;\le\; \mathbb{E}[\Est_{t-1}(C)]\,\hat s(C) \;\le\; \LIS(C) + \beta\,\hat w(C).
+\end{equation}
+Expectations are over all random bits, including those of the oracle. $\Est_0 = 0$ satisfies \eqref{eq:5.1} with $\tau = 1$ and $\beta = 0$. The primary error is what boosting shrinks; the slack collects everything else.
+
+\paragraph{Two precisions.} The grid precision has two roles, and the analysis keeps them apart. For a splitter $x$, $\alpha(x)$ is the precision of the grid that was searched when $x$ was found; it bounds the leak at $x$ (Lemma~\ref{lem:splitters}). $\alpha_{\mathrm{term}}$ is the precision of the grid on which $\Terminal$ runs; it bounds the error of $\Terminal$. In Algorithms~\ref{alg:est} and \ref{alg:terminal} both are $\alpha$. Section~\ref{sec:twostage} uses different values and reuses this section unchanged. Every precision that appears satisfies $32\sigma \le \alpha^2$ and $\alpha \le 1/4$, and we assume $\sigma \le \mu/4$ and $\mu \le 1/4$.
+
+\begin{theorem}[One level]\label{thm:onelevel}
+  Assume \eqref{eq:5.1}, and let $\mu = \tau/4$. Then for every box $U$,
+  \[
+    \mathbb{E}[\Est_t(U)]\,\hat s(U) \;\ge\; \LIS(U) - \tau\big(1-\tfrac{3\tau}{64}\big)\hat s(U) - \big(\beta + 2\eta + 17\,\alpha\mu^{-1}\log n\big)\,\hat w(U),
+  \]
+  \[
+    \mathbb{E}[\Est_t(U)]\,\hat s(U) \;\le\; \LIS(U) + \big(\beta + 3\,\alpha\mu^{-1}\log n\big)\,\hat w(U).
+  \]
+\end{theorem}
+
+\paragraph{Plan of the proof.} Fix a longest increasing sequence $L$ of $U$.
+\begin{enumerate}[topsep=0.2em,itemsep=0.2em]
+  \item \emph{Descent.} The descent is one path in a tree whose leaves, the terminal boxes, form a chain spanning $U$ (Section~\ref{sec:structure}). Although only one path is visited, the expected output times $\hat s(U)$ is close to the sum, over the terminal boxes, of the expected output there times the width (Lemma~\ref{lem:walk}).
+  \item \emph{One terminal box.} $\Terminal$ is accurate along every gridchain (Lemma~\ref{lem:terminal}). So the points of $L$ in the strip of a terminal box $B$ number at most the output at $B$, plus a \emph{primary-error term} $P_B$, plus small terms (Lemma~\ref{lem:general}).
+  \item \emph{Summing.} Over all terminal boxes the small terms become slack, and $\sum_B P_B$ remains (Lemma~\ref{lem:adding-up}).
+  \item \emph{Absence of splitters.} The dichotomy lemma turns into the bound $\sum_B P_B \lesssim \big(\tau - (\tau-\mu)\mu/2\big)\hat s(U)$ (Lemma~\ref{lem:savings}).
+\end{enumerate}
+Only the last step uses the absence of splitters. Section~\ref{sec:twostage} replaces it and reuses the first three.
+
+\subsection{Execution tree}\label{sec:structure}
+
+\paragraph{Fixed oracle answers.} A call of $\Est_t(U)$ queries the oracle at most once on each box, so its output has the same distribution if the oracle is run in advance once on every pair $(B,U)$ and the call uses these \emph{answers}. Every box the algorithm handles has its sides at $i \pm 1/2$, at $f(i) \pm 1/2$, or on $\mathbb{B}$, so there are at most $(n+2)^4$ such boxes. If $\hat w(U) \le \omega$, the output is exact. Otherwise $n \ge \hat w(U) > \omega \ge 1/\sigma \ge 32$, and Proposition~\ref{prop:oracle} gives
+\begin{equation}\label{eq:5_prob}
+  \Pr[\text{some answer is not correct}] \;\le\; (n+2)^4\, n^{-10} \;\le\; \sigma.
+\end{equation}
+Until the end of Section~\ref{sec:proof-onelevel} the answers are fixed and correct. The only remaining randomness is in the descent and in the runs of $\Est_{t-1}$ inside $\Terminal$, to which \eqref{eq:5.1} still applies.
+
+\paragraph{The execution tree.} Its nodes are the boxes that the descent can reach, with root $U$. A node $B$ is a \emph{split node} if its answer is DENSE and $G_\alpha(B,U)$ has a $\mu$-splitter $x$; its children are $\BL(B,x)$ and $\TR(B,x)$. All other nodes are leaves, the \emph{terminal boxes}, which are EXACT, SPARSE, or \emph{DENSE}: the answer is DENSE and $\Terminal$ runs on the box, which in Algorithm~\ref{alg:est} happens exactly when there is no $\mu$-splitter. For a split node $H$, $x_H$ is the splitter found at $H$. For a splitter $x$, let $H(x)$ be the split node in which $x$ was found and $h(x) = \hat w(H(x),U)$ its width; for the two corners of $U$ we set $h(x) = 0$.
+
+\begin{proposition}[Execution tree]\label{prop:tree}\leavevmode
+  \begin{itemize}
+    \item[(a)] The terminal boxes form a chain spanning $U$. Each splitter is the top-right corner of exactly one terminal box and the bottom-left corner of exactly one; every other corner of a terminal box is a corner of $U$.
+    \item[(b)] Nodes at the same depth have disjoint index intervals.
+    \item[(c)] Every root-to-leaf path contains at most $D$ split nodes, where $D \le 3\mu^{-1}\log n$.
+  \end{itemize}
+\end{proposition}
+
+\begin{proof}
+  (a) and (b) follow by induction, since splitting $B$ at $x$ replaces it by the chain $\BL(B,x), \TR(B,x)$. (c) By Lemma~\ref{lem:splitters}, each child of a split node $H$ has width at most $(1 - \mu/2)\cdot\hat w(H,U)$. Along a path the width is at most $n$ at the first split node and at least $1/\sigma \ge 1$ at the last, so a path has at most $1 + 2\mu^{-1}\ln n \le 3\mu^{-1}\log n$ split nodes.
+\end{proof}
+
+By (a), each splitter is a corner of exactly two terminal boxes. By (b) and (c), the split nodes fall into at most $D$ depths, each of total width at most $\hat s(U)$. Hence, summing over the terminal boxes $B$ and the two corners $x$ of each,
+\begin{equation}\label{eq:thm5.1_t_bound}
+  \sum_B\ \sum_{x\text{ corner of }B} \alpha(x)\,h(x) \;=\; 2\sum_{H\text{ split node}}\alpha(x_H)\,\hat w(H,U), \qquad \sum_{H\text{ split node}}\hat w(H,U) \;\le\; D\,\hat s(U).
+\end{equation}
+The first identity holds for any numbers $\alpha(x)$ in place of the precisions.
+
+\subsection{Descent sampling}\label{sec:walk}
+
+In the rest of this section, sums over $B$ range over the terminal boxes, and $\mathbb{E}[\Est_t(B,U)]$ is the expected output of the call reached at $B$.
+
+\begin{lemma}[Descent sampling]\label{lem:walk}
+  \[
+    \Big|\,\mathbb{E}[\Est_t(U)]\,\hat s(U) - \sum_B \hat w(B,U)\,\mathbb{E}[\Est_t(B,U)]\,\Big| \;\le\; 3\sigma D\,\hat s(U).
+  \]
+\end{lemma}
+
+\begin{proof}
+  Let $B$ be a split node with splitter $x$, and let $p$ be the probability of moving to $\BL(B,x)$. Since $\hat w(\BL(B,x),U) + \hat w(\TR(B,x),U) = \hat w(B,U)$,
+  \begin{multline*}
+    \hat w(B,U)\,\mathbb{E}[\Est_t(B,U)] - \hat w(\BL(B,x),U)\,\mathbb{E}[\Est_t(\BL(B,x),U)]\\ - \hat w(\TR(B,x),U)\,\mathbb{E}[\Est_t(\TR(B,x),U)]\\
+    = \big(p\,\hat w(B,U) - \hat w(\BL(B,x),U)\big)\big(\mathbb{E}[\Est_t(\BL(B,x),U)] - \mathbb{E}[\Est_t(\TR(B,x),U)]\big).
+  \end{multline*}
+  By (O1), $p$ differs from $\hat w(\BL(B,x),U)/\hat w(B,U)$ by at most $2\sigma/(1-\sigma) \le 3\sigma$, and the second factor lies in $[-1,1]$, so the left side is at most $3\sigma\cdot\hat w(B,U)$ in absolute value. Summing over all split nodes telescopes to the quantity in the lemma, and by \eqref{eq:thm5.1_t_bound} the split nodes have total width at most $D\,\hat s(U)$.
+\end{proof}
+
+\subsection{Terminal accuracy}\label{sec:terminal}
+
+\begin{lemma}[Terminal accuracy]\label{lem:terminal}
+  Let $\kappa = \lceil 2\alpha_{\mathrm{term}}^{-2}\ln(840\alpha_{\mathrm{term}}^{-5})\rceil$. Let $B$ be a DENSE terminal box and let $\mathcal{G}$ be a gridchain of $G_{\alpha_{\mathrm{term}}}(B,U)$.
+  \begin{itemize}
+    \item[(a)] For every subset $\mathcal{G}'$ of the gridboxes of $\mathcal{G}$, $\hat w(B,U)\cdot\mathbb{E}[\Terminal(B,U)] \ge \sum_{G\in\mathcal{G}'}\mathbb{E}[\Est_{t-1}(G)]\cdot\hat s(G) - \alpha_{\mathrm{term}}\cdot\hat w(B,U)$.
+    \item[(b)] $\hat w(B,U)\cdot\mathbb{E}[\Terminal(B,U)] \le \LIS(B) + \beta\cdot\hat w(B) + 2\alpha_{\mathrm{term}}\cdot\hat w(B,U)$.
+  \end{itemize}
+\end{lemma}
+
+\begin{proof}
+  Let $r \le 3/\alpha_{\mathrm{term}}$ be the number of columns. By (O1), $|s(G) - \hat s(G)| \le \sigma\hat w(B,U)$ for every gridbox $G$ and $|w(B,U) - \hat w(B,U)| \le \sigma\hat w(B,U)$. Also $\mathbb{E}[\xi_G] = \mathbb{E}[\Est_{t-1}(G)] \in [0,1]$.
+
+  (a) The size estimates along $\mathcal{G}$ sum to at most $(1 + r\sigma)\hat w(B,U)$, so $\sum_{G\in\mathcal{G}}\xi_G s(G)/w(B,U) \le 1 + (r+2)\sigma$, and capping at $1$ costs at most $(r+2)\sigma$. Hence $\Terminal(B,U) \ge \sum_{G\in\mathcal{G}'}\xi_G s(G)/w(B,U) - (r+2)\sigma$. Taking expectations and using $\hat w(B,U)s(G)/w(B,U) \ge \hat s(G) - \sigma\hat s(G) - \sigma\hat w(B,U)$ costs another $(r+1)\sigma\hat w(B,U)$. In total the loss is $(2r+3)\sigma\hat w(B,U) \le (6\alpha_{\mathrm{term}} + 3\alpha_{\mathrm{term}}^2)/32\cdot\hat w(B,U) \le \alpha_{\mathrm{term}}\hat w(B,U)$.
+
+  (b) Writing each $\xi_G$ as its mean plus a deviation, and using that a gridchain has one gridbox in each column $I$, with $s(G) \le \hat w(I,U) + \sigma\hat w(B,U)$,
+  \[
+    w(B,U)\,\Terminal(B,U) \;\le\; \max_{\mathcal{G}}\sum_{G\in\mathcal{G}}\mathbb{E}[\xi_G]\,s(G) + \sum_{\text{columns } I}\big(\hat w(I,U) + \sigma\,\hat w(B,U)\big)\,\max_{G\text{ in }I}\big|\xi_G - \mathbb{E}[\xi_G]\big|.
+  \]
+  By Hoeffding's inequality, $\Pr[|\xi_G - \mathbb{E}[\xi_G]| > \alpha_{\mathrm{term}}/2] \le 2e^{-\kappa\alpha_{\mathrm{term}}^2/2}$, and a column has at most $210\alpha_{\mathrm{term}}^{-4}$ gridboxes by (G4), so by the choice of $\kappa$ the expected maximum deviation in a column is at most $\alpha_{\mathrm{term}}/2 + 420\alpha_{\mathrm{term}}^{-4}e^{-\kappa\alpha_{\mathrm{term}}^2/2} \le \alpha_{\mathrm{term}}$. The column coefficients sum to at most $1.1\hat w(B,U)$, so after dividing by $w(B,U) \ge (1-\sigma)\hat w(B,U)$ the second term contributes at most $1.2\alpha_{\mathrm{term}}\hat w(B,U)$. In the first term, replacing $\hat w(B,U)s(G)/w(B,U)$ by $\hat s(G)$ costs at most $2\sigma\hat s(B) + 2r\sigma\hat w(B,U) \le 0.25\alpha_{\mathrm{term}}\hat w(B,U)$. Finally, the upper bound of \eqref{eq:5.1} on each gridbox, with \eqref{eq:chain-sums} for the chain $\mathcal{G}$ spanning $B$, bounds $\sum_{G\in\mathcal{G}}\mathbb{E}[\Est_{t-1}(G)]\hat s(G)$ by $\LIS(B) + \beta\hat w(B)$.
+\end{proof}
+
+Neither part uses a union bound over all gridboxes, so $\kappa$ does not depend on $n$. Part (a) does not use \eqref{eq:5.1}, and part (b) uses only its upper bound.
+
+\subsection{Terminal box guarantee}\label{sec:terminal-boxes}
+
+Fix an LIS $L$ of $U$, and a terminal box $B$ with bottom-left corner $x$ and top-right corner $y$. By Proposition~\ref{prop:tree}(a), $x$ is a splitter or the bottom-left corner of $U$, and likewise for $y$. The points of $L \cap \st(B,U)$ below $B$ violate $x$; let $S_x$ be the set of indices from the column line of $x$ up to the index of the last of these points. The points of $L \cap \st(B,U)$ above $B$ violate $y$; let $S_y$ be the set of indices from the first of these points up to the column line of $y$. $S_x$ and $S_y$ are disjoint, and need not be grid intervals.
+
+\begin{lemma}[Terminal box guarantee]\label{lem:general}
+  Let $B$ be a terminal box with corners $x$ and $y$, and assume $\mu \le \min(\tau, 1/2)$.
+  \begin{itemize}
+    \item[(a)] If $B$ is SPARSE, then $|L \cap \st(B,U)| < 2\eta\cdot\hat w(B)$.
+    \item[(b)] If $B$ is EXACT, then $|L \cap \st(B,U)| \le \hat w(B,U)\cdot\Est_t(B,U) + \mu\cdot\hat w(B,U) + 2\big(\alpha(x)h(x) + \alpha(y)h(y)\big)$.
+    \item[(c)] If $B$ is DENSE, let $\mathcal{G}_B$ be the gridchain of $G_{\alpha_{\mathrm{term}}}(B,U)$ given by (G3) for $L \cap B$. Then
+      \begin{multline*}
+        |L\cap\st(B,U)| \;\le\; \underbrace{\hat w(B,U)\,\mathbb{E}[\Est_t(B,U)]}_{\text{output at } B}
+        + \underbrace{\mu\,\hat w(B,U) + (\tau-\mu)\,\hat s(\mathcal{G}_B)}_{\text{primary error}}\\
+        + \underbrace{2\big(\alpha(x)h(x)+\alpha(y)h(y)\big)}_{\text{corner leaks}}
+        + \underbrace{\beta\,\hat w(B)}_{\text{inherited slack}}
+        + \underbrace{3\alpha_{\mathrm{term}}\,\hat w(B,U)}_{\text{grid and sampling}}.
+      \end{multline*}
+  \end{itemize}
+\end{lemma}
+
+The primary error is $\tau$ for each point of the strip in $\mathcal{G}_B$ and $\mu$ for each other point; the $\mu$ part accounts for the points of $L$ cut off at the corners, and the corner leaks for the excess over it.
+
+\begin{proof}
+  If $x$ is a splitter, $S_x$ is an index interval in $1(H(x))$ adjacent to $x$, and the points of $L \cap \st(B,U)$ below $B$ number at most $\viol(x,S_x) \le \mu\cdot\hat w(S_x,U) + 2\alpha(x)\cdot h(x)$ by Lemma~\ref{lem:splitters} for the grid searched at $H(x)$; if $x$ is a corner of $U$ there are none. Doing the same for $y$,
+  \begin{equation}\label{eq:5_SxSy}
+    \big|(L\cap\st(B,U))\setminus B\big| \;\le\; \mu\big(\hat w(S_x,U) + \hat w(S_y,U)\big) + 2\big(\alpha(x)h(x)+\alpha(y)h(y)\big).
+  \end{equation}
+
+  (a) $|L \cap \st(B,U)| \le \hat w(B,U) < 2\eta\cdot\hat w(B)$.
+
+  (b) $|L \cap B| \le \LIS(B) = \hat w(B,U)\cdot\Est_t(B,U)$, and $\hat w(S_x,U) + \hat w(S_y,U) \le \hat w(B,U)$.
+
+  (c) Call a gridbox of $\mathcal{G}_B$ \emph{occupied} if it contains a point of $L \cap B$, and let $\hat s(\text{occupied})$ be their total size. By (G3), $L \cap G$ being increasing, \eqref{eq:5.1}, and Lemma~\ref{lem:terminal}(a) for the occupied gridboxes,
+  \begin{align*}
+    |L\cap B| &\le \sum_{G\text{ occupied}}\LIS(G) + \alpha_{\mathrm{term}}\,\hat w(B,U)\\
+    &\le \sum_{G\text{ occupied}}\Big(\mathbb{E}[\Est_{t-1}(G)]\,\hat s(G) + \tau\,\hat s(G) + \beta\,\hat w(G)\Big) + \alpha_{\mathrm{term}}\,\hat w(B,U)\\
+    &\le \hat w(B,U)\,\mathbb{E}[\Est_t(B,U)] + \tau\,\hat s(\text{occupied}) + \beta\,\hat w(B) + 2\alpha_{\mathrm{term}}\,\hat w(B,U).
+  \end{align*}
+  Only the first occupied gridbox meets $\st(S_x,U)$, since all later ones lie to the right of a point of $L\cap B$ and hence of $S_x$; likewise only the last meets $\st(S_y,U)$. By (G1),
+  \[
+    \hat w(S_x,U) + \hat w(S_y,U) \;\le\; \hat w(B,U) - \hat s(\text{occupied}) + 2\alpha_{\mathrm{term}}\,\hat w(B,U).
+  \]
+  Add $\mu$ times this to the bound on $|L \cap B|$ and to \eqref{eq:5_SxSy}. The result has primary error $\mu\hat w(B,U) + (\tau - \mu)\hat s(\text{occupied}) \le \mu\hat w(B,U) + (\tau - \mu)\hat s(\mathcal{G}_B)$, since $\tau \ge \mu$, and grid term $(2 + 2\mu)\alpha_{\mathrm{term}}\hat w(B,U) \le 3\alpha_{\mathrm{term}}\hat w(B,U)$.
+\end{proof}
+
+\subsection{Terminal box sum and terminal box savings}\label{sec:proof-onelevel}
+
+For a terminal box $B$, let $P_B$ be the primary-error term of Lemma~\ref{lem:general}: $P_B = 0$ if $B$ is SPARSE, $P_B = \mu\,\hat w(B,U)$ if $B$ is EXACT, and $P_B = \mu\,\hat w(B,U) + (\tau-\mu)\,\hat s(\mathcal{G}_B)$ if $B$ is DENSE.
+
+\begin{lemma}[Terminal box sum]\label{lem:adding-up}
+  Let $\lambda \ge 0$ be such that $\sum_{H}\alpha(x_H)\,\hat w(H,U) \le \lambda\,\hat s(U)$, the sum over the split nodes, for every choice of correct answers. Then
+  \begin{align*}
+    \LIS(U) &\le \mathbb{E}[\Est_t(U)]\,\hat s(U) + \sum_B P_B + (\beta+2\eta)\,\hat w(U) + \big(4\lambda + 3\sigma D + 3\alpha_{\mathrm{term}} + \sigma\big)\hat s(U),\\
+    \mathbb{E}[\Est_t(U)]\,\hat s(U) &\le \LIS(U) + \beta\,\hat w(U) + (2\alpha_{\mathrm{term}} + 3\sigma D + \sigma)\,\hat s(U).
+  \end{align*}
+\end{lemma}
+
+\begin{proof}
+  \emph{Lower bound.} The strips of the terminal boxes partition $U$, so $\LIS(U) = \sum_B |L \cap \st(B,U)|$. Sum the bounds of Lemma~\ref{lem:general}; a SPARSE box contributes at most $2\eta\,\hat w(B)$. The global widths $\hat w(B)$ add up to $\hat w(U)$ and the widths $\hat w(B,U)$ to $\hat s(U)$, by \eqref{eq:chain-sums}. By \eqref{eq:thm5.1_t_bound}, the corner terms $2(\alpha(x)h(x) + \alpha(y)h(y))$ add up to $4\sum_H \alpha(x_H)\hat w(H,U) \le 4\lambda\,\hat s(U)$. Lemma~\ref{lem:walk} bounds the sum of the outputs $\hat w(B,U)\,\mathbb{E}[\Est_t(B,U)]$ by $\mathbb{E}[\Est_t(U)]\,\hat s(U) + 3\sigma D\,\hat s(U)$.
+
+  \emph{Upper bound.} By Lemma~\ref{lem:walk}, $\mathbb{E}[\Est_t(U)]\,\hat s(U)$ is at most $3\sigma D\,\hat s(U)$ plus the sum over the terminal boxes of $\hat w(B,U)\,\mathbb{E}[\Est_t(B,U)]$. This is $\LIS(B)$ for an EXACT box, $0$ for a SPARSE box, and at most $\LIS(B) + \beta\hat w(B) + 2\alpha_{\mathrm{term}}\hat w(B,U)$ for a DENSE box, by Lemma~\ref{lem:terminal}(b). The terminal boxes form a chain spanning $U$, so by \eqref{eq:chain-sums} the numbers $\LIS(B)$ add up to at most $\LIS(U)$.
+
+  \emph{Incorrect answers.} Both bounds were proved for fixed correct answers. Since $\Est_t(U) \in [0,1]$, removing this assumption moves the expectation by at most $\sigma$, by \eqref{eq:5_prob}.
+\end{proof}
+
+\begin{lemma}[Terminal box savings]\label{lem:savings}
+  Suppose the terminal boxes are partitioned into groups such that the boxes of each group form a chain spanning some box $A$. Say that a group has \emph{saving} $\nu$ if the gridchains of its DENSE boxes miss at least a $\nu$ fraction of the strip of $A$. Suppose that for some $\nu \le 1$ every group has saving $\nu$, that is,
+  \[
+    \sum_{B \text{ DENSE in the group}} \hat s(\mathcal{G}_B) \;\le\; (1-\nu)\,\hat w(A,U).
+  \]
+  Then $\sum_B P_B \le \big(\tau - (\tau-\mu)\,\nu\big)\,\hat s(U)$.
+\end{lemma}
+
+\begin{proof}
+  Every terminal box has $P_B \le \mu\,\hat w(B,U) + (\tau-\mu)\,\hat s(\mathcal{G}_B)$, where we set $\hat s(\mathcal{G}_B) = 0$ if $B$ is not DENSE. In a group spanning $A$, the widths $\hat w(B,U)$ add up to $\hat w(A,U)$ by \eqref{eq:chain-sums}. Since $\tau \ge \mu$, the group contributes at most $\mu\hat w(A,U) + (\tau-\mu)(1-\nu)\hat w(A,U) = (\tau - (\tau-\mu)\nu)\hat w(A,U)$. The widths $\hat w(A,U)$ of the groups add up to $\hat s(U)$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:onelevel}]
+  Here $\alpha(x) = \alpha_{\mathrm{term}} = \alpha$, so by \eqref{eq:thm5.1_t_bound} Lemma~\ref{lem:adding-up} applies with $\lambda = \alpha D$. Put every terminal box in a group of its own. For a DENSE box, Lemma~\ref{lem:dichotomy} gives the hypothesis of Lemma~\ref{lem:savings} with $\nu = \mu/2 - \mu^2 - 2\alpha$; for an EXACT or SPARSE box the hypothesis holds trivially. With $\mu = \tau/4$ and $\tau \le 1$,
+  \[
+    (\tau-\mu)\,\nu \;=\; \frac{3\tau}{4}\Big(\frac{\tau}{8} - \frac{\tau^2}{16}\Big) - \frac{3\tau}{2}\,\alpha \;\ge\; \frac{3\tau^2}{64} - 1.5\,\alpha,
+  \]
+  so $\sum_B P_B \le \tau(1 - 3\tau/64)\,\hat s(U) + 1.5\alpha\,\hat s(U)$. Insert this into Lemma~\ref{lem:adding-up}. With $D \le 3\mu^{-1}\log n$, $\mu^{-1}\log n \ge 1$ and $\sigma \le \alpha/128$, the coefficient of $\hat s(U)$ in the lower bound, $4\alpha D + 3\sigma D + 4.5\alpha + \sigma$, is at most $17\alpha\mu^{-1}\log n$, and in the upper bound it is at most $3\alpha\mu^{-1}\log n$. Finally $\hat s(U) \le \hat w(U)$.
+\end{proof}
+
+%==============================================================
+\section{Iterating the levels}\label{sec:iterate}
+
+Let $\tau_0 = 1$ and $\beta_0 = 0$. At level $t \ge 1$ we take $\mu_t = \tau_{t-1}/4$. The grid precision $\alpha$, the sampling accuracy $\sigma = \alpha^2/32$ and the density threshold $\eta$ are the same at every level. One level shrinks the primary error by a factor $1 - c\tau^k$, with $k = 1$ here and $k = 2$ for the two-phase descent of Section~\ref{sec:twostage}. The next lemma turns this into a bound after $t$ levels.
+
+\begin{lemma}[Primary error decay]\label{lem:decay}
+  Let $k \ge 1$ be an integer and $0 < c < 1$, and let $\tau_t = (1 + kct)^{-1/k}$ for $t \ge 0$. Then $\tau_{t-1}\big(1 - c\,\tau_{t-1}^k\big) \le \tau_t$ for every $t \ge 1$.
+\end{lemma}
+
+\begin{proof}
+  For $y \in [0,1)$, $(1-y)^{-k} \ge 1 + ky$. With $y = c\tau_{t-1}^k$,
+  \[
+    \Big(\tau_{t-1}\big(1 - c\tau_{t-1}^k\big)\Big)^{-k} \;\ge\; \tau_{t-1}^{-k}\big(1 + kc\,\tau_{t-1}^k\big) \;=\; \tau_{t-1}^{-k} + kc \;=\; 1 + kct \;=\; \tau_t^{-k}. \qedhere
+  \]
+\end{proof}
+
+\begin{corollary}\label{cor:iterate}
+  Let $K$ be the smallest integer with $64/(64 + 3K) < \delta/4$, so $K \le 86/\delta$. Let $\eta = \delta/(16K)$, $\alpha = c\,\delta^2/(K\log n)$ for a small absolute constant $c$ ($c = 1/3000$ suffices), and $\sigma = \alpha^2/32$. Then for every $t \le K$ and every box $U$, $\Est_t$ satisfies \eqref{eq:5.1} with primary error $\tau_t = 64/(64 + 3t)$ and some slack $\beta_t$, and $\tau_K < \delta/4$ and $\beta_K \le \delta/4$.
+\end{corollary}
+
+\begin{proof}
+  Induction on $t$; for $t = 0$, \eqref{eq:5.1} reads $\LIS(U) - \hat s(U) \le 0 \le \LIS(U)$. For $t \ge 1$, Theorem~\ref{thm:onelevel} with $\mu_t = \tau_{t-1}/4$ gives primary error $\tau_{t-1}(1 - 3\tau_{t-1}/64)$, which is at most $\tau_t$ by Lemma~\ref{lem:decay} with $k = 1$ and $c = 3/64$; \eqref{eq:5.1} only becomes weaker when $\tau$ grows. Every level has $\mu_t^{-1} = 4/\tau_{t-1} \le 4/\tau_K \le 21/\delta$, since $64 + 3K \le 325/\delta$. So each level adds slack at most $2\eta + 357\,\alpha\delta^{-1}\log n$, and $\beta_K \le \delta/8 + 357c\,\delta \le \delta/4$. The assumptions of Section~\ref{sec:splitters} hold at every level.
+\end{proof}
+
+\begin{theorem}\label{thm:main}
+  With $m = \lceil 2\delta^{-2}\ln(2n)\rceil$ runs, the final estimate is within $\delta n$ of $\LIS(f)$ with probability at least $1 - 1/n$. It makes $(\delta^{-1}\log n)^{O(1/\delta)}$ queries and runs in time $(\delta^{-1}\log n)^{O(1/\delta)}$.
+\end{theorem}
+
+\begin{proof}
+  \emph{Accuracy.} Since $\hat s(\mathbb{B}) = \hat w(\mathbb{B}) = n$, Corollary~\ref{cor:iterate} gives $|\mathbb{E}[\Est_K(\mathbb{B})]\cdot n - \LIS(f)| \le \delta n/2$, and by Hoeffding's inequality the average of the $m$ runs is within $\delta/2$ of its mean except with probability $2e^{-m\delta^2/2} \le 1/n$.
+
+  \emph{Cost.} Let $Q_t$ be the largest number of queries made by one call of $\Est_t$. A call consists of one descent, which visits at most $D + 1 \le 4\mu_t^{-1}\log n \le 84\delta^{-1}\log n$ boxes and calls the oracle once on each, and at most one call of $\Terminal$, which runs $\Est_{t-1}$ $\kappa$ times on each of at most $630\alpha^{-5}$ gridboxes. By Proposition~\ref{prop:oracle} with $\sigma = \alpha^2/32$, one oracle call makes $O(\eta^{-1}\alpha^{-4}\log n + \eta^{-2}\log n)$ queries. Hence $Q_0 = 0$ and
+  \begin{gather*}
+    Q_t \le R\,Q_{t-1} + S_{\mathrm{descent}},\\
+    R = 630\,\alpha^{-5}\kappa = O\big(\alpha^{-7}\log(1/\alpha)\big), \qquad S_{\mathrm{descent}} = O\big(\delta^{-1}(\log n)^2(\eta^{-1}\alpha^{-4} + \eta^{-2})\big),
+  \end{gather*}
+  where $R$ is the number of calls of the weaker estimator made by $\Terminal$ and $S_{\mathrm{descent}}$ bounds the queries made by the oracle calls of one descent. So $Q_K \le (R+1)^K S_{\mathrm{descent}}$. Both $R$ and $S_{\mathrm{descent}}$ are $(\delta^{-1}\log n)^{O(1)}$, so $Q_K = (\delta^{-1}\log n)^{O(1/\delta)}$, and the $m$ runs add a factor $O(\delta^{-2}\log n)$. The oracle enters only through $S_{\mathrm{descent}}$, which is paid once rather than once per level, because $\Terminal$ makes no oracle calls of its own (Section~\ref{sec:algorithm}). The running time obeys the same recurrence, since the searches and the dynamic program take time polynomial in $1/\alpha$, $1/\sigma$ and $\log n$.
+\end{proof}
+
+%==============================================================
+\section{Two-phase descent}\label{sec:twostage}
+
+This section carries out the plan of Section~\ref{sec:technical-overview} for removing $\log n$ from the exponent: the descent searches with a fine precision until the first failed search and with a coarse precision afterwards, and $\Terminal$ always uses the coarse precision. The result is a running time $(1/\delta)^{O(1/\delta^2)}\cdot(\log n)^{O(1)}$ in which the exponent of $\log n$ is an absolute constant.
+
+\subsection{The algorithm}\label{sec:twostage-alg}
+
+The level has a safety fraction $\mu$, a fine precision $\alpha_{\mathrm{fine}}$ and a coarse precision $\alpha_{\mathrm{coarse}}$, and $\sigma \le \min(\alpha_{\mathrm{fine}},\alpha_{\mathrm{coarse}})^2/32$. $\Terminal$ is as in Section~\ref{sec:algorithm}, but always runs on $G_{\alpha_{\mathrm{coarse}}}(B,U)$, with $\kappa' = \lceil 2\alpha_{\mathrm{coarse}}^{-2}\ln(840\,\alpha_{\mathrm{coarse}}^{-5})\rceil$ runs per gridbox.
+
+Algorithm~\ref{alg:twostage} gives the descent. It has a phase $p \in \{0,1\}$ and a threshold $\theta \ge 0$, and $\Est_t(C) = \Est_t(C,C,0,0)$. Phase 0 searches the fine grid; the box at which the first fine search fails is the \emph{phase incrementing box}, and from there on phase 1 searches the coarse grid.
+
+\begin{algorithm}[htb]
+  \caption{$\Est_t(B,U,p,\theta)$, two-phase descent. Output: a number in $[0,1]$.}\label{alg:twostage}
+  \begin{algorithmic}[1]
+    \State Call the oracle on $(B,U)$.
+    \If{the answer is EXACT}
+    \State \Return $\LIS(B)/\hat w(B,U)$ \Comment{$0$ if $\hat w(B,U) = 0$}
+    \ElsIf{the answer is SPARSE}
+    \State \Return $0$
+    \EndIf
+    \If{$p = 0$}
+    \State Search $G_{\alpha_{\mathrm{fine}}}(B,U)$ for a $\mu$-splitter.
+    \If{there is no $\mu$-splitter} \Comment{$B$ is the phase incrementing box}
+    \State $\theta \gets \alpha_{\mathrm{fine}}^2\, w(B,U)/(16\alpha_{\mathrm{coarse}})$; \ $p \gets 1$
+    \EndIf
+    \EndIf
+    \If{$p = 1$}
+    \If{$w(B,U) \le \theta$}
+    \State \Return $\Terminal(B,U)$ \Comment{on $G_{\alpha_{\mathrm{coarse}}}(B,U)$}
+    \EndIf
+    \State Search $G_{\alpha_{\mathrm{coarse}}}(B,U)$ for a $\mu$-splitter.
+    \If{there is no $\mu$-splitter}
+    \State \Return $\Terminal(B,U)$ \Comment{on $G_{\alpha_{\mathrm{coarse}}}(B,U)$}
+    \EndIf
+    \EndIf
+    \State $x \gets$ the $\mu$-splitter found, of smallest index, ties broken by value
+    \State With probability $\min\big(1,\ w(\BL(B,x),U)/w(B,U)\big)$: \Return $\Est_t(\BL(B,x),U,p,\theta)$
+    \State Otherwise: \Return $\Est_t(\TR(B,x),U,p,\theta)$
+  \end{algorithmic}
+\end{algorithm}
+
+Each root-to-leaf path contains at most one phase incrementing box. Figure~\ref{fig:phases} shows the terminal boxes that result. The names reflect the case of interest, where $\log n$ is large compared with $\log(1/\delta)$; then $\alpha_{\mathrm{fine}} \le \alpha_{\mathrm{coarse}}$ for the values of Corollary~\ref{cor:twostage-iterate}. The analysis never uses $\alpha_{\mathrm{fine}} \le \alpha_{\mathrm{coarse}}$. With those values $\alpha_{\mathrm{fine}}^2 \le \alpha_{\mathrm{coarse}}$ holds for every $n$, which places $\theta$ below the estimated width of the phase incrementing box, so the descent goes on to a coarse search in that box itself, reusing its answer. Even this is not needed: if $\theta$ were larger, the phase incrementing box would itself be a run-out box.
+
+\begin{figure}[H]
+  \centering
+  \begin{tikzpicture}[x=0.75cm,y=0.75cm,
+      es/.style={draw,thin},
+      coarse/.style={draw,thin,fill=gray!25},
+      runout/.style={draw,thin,fill=gray!70},
+      fine/.style={circle,fill=black,inner sep=1.5pt},
+    crs/.style={circle,draw,fill=white,inner sep=1.2pt}]
+    \draw[thick] (0,0) rectangle (12,7);
+    \node[anchor=north west] at (0,7) {$U$};
+    % terminal boxes outside the phase incrementing boxes
+    \draw[es] (0,0) rectangle (2,1.2); \node at (1,0.6) {\small E/S};
+    \draw[es] (6.5,4) rectangle (7.5,4.6); \node[font=\footnotesize] at (7,4.3) {E/S};
+    \draw[es] (10.5,6.2) rectangle (12,7); \node at (11.25,6.6) {\small E/S};
+    % inside A_1
+    \draw[coarse] (2,1.2) rectangle (3.6,2.3);
+    \draw[runout] (3.6,2.3) rectangle (3.85,2.45);
+    \draw[runout] (3.85,2.45) rectangle (4.1,2.62);
+    \draw[runout] (4.1,2.62) rectangle (4.4,2.8);
+    \draw[coarse] (4.4,2.8) rectangle (5.6,3.5);
+    \draw[es] (5.6,3.5) rectangle (5.9,3.62);
+    \draw[runout] (5.9,3.62) rectangle (6.15,3.8);
+    \draw[runout] (6.15,3.8) rectangle (6.5,4);
+    \draw[very thick] (2,1.2) rectangle (6.5,4);
+    \node[anchor=north west] at (2,4) {$A_1$};
+    % inside A_2
+    \draw[runout] (7.5,4.6) rectangle (7.8,4.8);
+    \draw[runout] (7.8,4.8) rectangle (8.1,4.95);
+    \draw[coarse] (8.1,4.95) rectangle (9.6,5.8);
+    \draw[runout] (9.6,5.8) rectangle (9.9,5.95);
+    \draw[runout] (9.9,5.95) rectangle (10.2,6.07);
+    \draw[runout] (10.2,6.07) rectangle (10.5,6.2);
+    \draw[very thick] (7.5,4.6) rectangle (10.5,6.2);
+    \node[anchor=north west] at (7.5,6.2) {$A_2$};
+    % splitters
+    \foreach \p in {(2,1.2),(6.5,4),(7.5,4.6),(10.5,6.2)} \node[fine] at \p {};
+    \foreach \p in {(3.6,2.3),(3.85,2.45),(4.1,2.62),(4.4,2.8),(5.6,3.5),(5.9,3.62),(6.15,3.8),(7.8,4.8),(8.1,4.95),(9.6,5.8),(9.9,5.95),(10.2,6.07)} \node[crs] at \p {};
+  \end{tikzpicture}
+  \caption{The terminal boxes of a two-phase execution tree, which form a chain spanning $U$; a single descent visits only one of them. Black dots are splitters found by fine searches (phase 0), white dots splitters found by coarse searches (phase 1). The fine search fails at the phase incrementing boxes $A_1$ and $A_2$ (thick). The terminal boxes inside each of them form a chain spanning it: coarse boxes (light), whose coarse search failed, run-out boxes (dark), narrower than the threshold $\theta$, and possibly EXACT or SPARSE boxes. Every terminal box outside the phase incrementing boxes is EXACT or SPARSE (E/S), so every DENSE terminal box lies in a phase incrementing box.}\label{fig:phases}
+\end{figure}
+
+\subsection{Small box rounding}\label{sec:twostage-small}
+
+The terminal boxes inside a phase incrementing box run $\Terminal$ on coarse grids of their own, whose gridchains are not gridchains of the fine grid. The next corollary extends Lemma~\ref{lem:dichotomy} to chains of small boxes by rounding them to a gridchain. For a chain $\mathcal{C}$ of boxes, $\hat s(\mathcal{C})$ is the total size of its boxes.
+
+\begin{corollary}[Small box rounding]\label{cor:small-rounding}
+  Let $A \subseteq U$ be boxes with a DENSE answer, under the assumptions of Section~\ref{sec:splitters}, such that $G_\alpha(A,U)$ has no $\mu$-splitter. Call a box \emph{small} if it contains at most $(\alpha^2/12)\cdot\hat w(A,U)$ input points; it may be wide or tall. Then every chain $\mathcal{C}$ of small boxes spanning $A$ satisfies
+  \[
+    \hat s(\mathcal{C}) \;\le\; \Big(1 - \frac{\mu}{2} + \mu^2 + 3\alpha\Big)\,\hat w(A,U).
+  \]
+\end{corollary}
+
+\begin{figure}[!htb]
+  \centering
+  \begin{tikzpicture}[x=0.9cm,y=0.7cm]
+    % row lines and column lines
+    \foreach \y in {0.6,1.5,2.3,3.1,3.9,4.6,5.3} \draw[gray!55,thin] (0,\y) -- (10,\y);
+    \foreach \x in {2.5,5,7.5} \draw[gray!70,dashed] (\x,0) -- (\x,6);
+    % the chain C of small boxes
+    \foreach \a/\b/\c/\d in {0/0/1.2/0.4, 1.2/0.4/2.0/1.0, 3.0/1.3/4.2/2.6, 5.6/3.5/6.4/3.9, 6.4/3.9/7.2/4.2, 8.3/4.35/9.2/5.4, 9.2/5.4/10/6}
+    \draw[fill=gray!15] (\a,\b) rectangle (\c,\d);
+    % crossing boxes
+    \foreach \a/\b/\c/\d in {2.0/1.0/3.0/1.3, 4.2/2.6/5.6/3.5, 7.2/4.2/8.3/4.35}
+    \draw[fill=gray!45] (\a,\b) rectangle (\c,\d);
+    % points of C missed by the gridchain
+    \foreach \a/\b/\c/\d in {2.5/1.0/3.0/1.3, 3.0/1.3/4.2/1.5, 4.2/3.1/5.0/3.5, 5.0/2.6/5.6/3.1, 7.5/4.2/8.3/4.35, 8.3/4.35/9.2/4.6}
+    \fill[pattern=north east lines] (\a,\b) rectangle (\c,\d);
+    % the gridchain G
+    \draw[very thick] (0,0) rectangle (2.5,1.5);
+    \draw[very thick] (2.5,1.5) rectangle (5,3.1);
+    \draw[very thick] (5,3.1) rectangle (7.5,4.6);
+    \draw[very thick] (7.5,4.6) rectangle (10,6);
+    \foreach \p in {(2.5,1.5),(5,3.1),(7.5,4.6)} \fill \p circle (2.5pt);
+    \draw (0,0) rectangle (10,6);
+    \node[anchor=north west] at (0,6) {$A$};
+  \end{tikzpicture}
+  \caption{Small box rounding. A chain $\mathcal{C}$ of small boxes (light) spans $A$; dashed lines are column lines and grey lines row lines. The crossing box of an inner column line (darker) is the first box of $\mathcal{C}$ with an index to the right of the line. The gridchain $\mathcal{G}$ (thick) has its corner on that line (dot) at the lowest row line at or above the bottom of the crossing box. The points of $\mathcal{C}$ outside $\mathcal{G}$ (hatched) lie either in a crossing box, above the gridbox to the left of its line, or in the row gap just below a corner, in the column to its right. So the missed points assigned to one inner column line lie in at most one small box and one row gap.}\label{fig:rounding}
+\end{figure}
+
+\begin{proof}
+  We build a gridchain $\mathcal{G}$ of $G_\alpha(A,U)$ that contains all but $\alpha\hat w(A,U)$ points of $\mathcal{C}$, and apply Lemma~\ref{lem:dichotomy}; see Figure~\ref{fig:rounding}. The \emph{crossing box} of a column line strictly inside $A$ is the first box of $\mathcal{C}$ that contains an index to the right of the line; boxes of $\mathcal{C}$ before it lie left of the line and boxes after it lie right of it. Put the corner of $\mathcal{G}$ on that line at the nearest row line at or above the bottom edge of the crossing box, and add the two corners of $A$. Crossing boxes of lines further right come no earlier in $\mathcal{C}$, and bottom edges along a chain never go down, so these corners rise from left to right and define a gridchain $\mathcal{G}$.
+
+  A point of $\mathcal{C}$ above the gridbox of its column lies in the crossing box of the column's right line: every earlier box of $\mathcal{C}$ lies below that crossing box's bottom edge, and every later box lies right of the line. A point of $\mathcal{C}$ below the gridbox of its column lies above the bottom edge of the crossing box of the column's left line but below the corner there, so in one row gap. Assign each missed point to that column line; the points assigned to one inner column line lie in at most one small box and one row gap, so by (G1) and (G2)
+  \[
+    \hat s(\mathcal{C}) \;\le\; \hat s(\mathcal{G}) + \frac{3}{\alpha}\Big(\frac{\alpha^2}{12} + \frac{\alpha^2}{4}\Big)\hat w(A,U) \;=\; \hat s(\mathcal{G}) + \alpha\,\hat w(A,U),
+  \]
+  and Lemma~\ref{lem:dichotomy} bounds $\hat s(\mathcal{G})$.
+\end{proof}
+
+Smallness cannot be dropped: the single box $A$ is a chain spanning $A$ that holds every point of its strip.
+
+
+\subsection{Analysis of one level}\label{sec:twostage-onelevel}
+
+This section analyzes one call $\Est_t(U)$ assuming \eqref{eq:5.1} for $\Est_{t-1}$. As in Section~\ref{sec:structure}, we may assume $\hat w(U) > \omega$ and fix correct answers.
+
+\paragraph{The execution tree.} Its nodes are pairs $(B,p)$ of a box and a phase, with root $(U,0)$; the threshold at a node is determined by the path to it.
+\begin{itemize}
+  \item $(B,p)$ is a \emph{split node} if its answer is DENSE, $p = 0$ or $w(B,U) > \theta$, and the grid it searches has a $\mu$-splitter $x$. Its children are $(\BL(B,x),p)$ and $(\TR(B,x),p)$.
+  \item $(B,0)$ is a \emph{failure node} if its answer is DENSE and $G_{\alpha_{\mathrm{fine}}}(B,U)$ has no $\mu$-splitter. Its only child is $(B,1)$, and $B$ is a phase incrementing box.
+  \item Every other node is a leaf, and its box is a terminal box: EXACT, SPARSE, \emph{run-out} (DENSE, $p = 1$ and $w(B,U) \le \theta$), or \emph{coarse} (DENSE, $p = 1$, $w(B,U) > \theta$, and $G_{\alpha_{\mathrm{coarse}}}(B,U)$ has no $\mu$-splitter). Run-out and coarse boxes are the DENSE terminal boxes in the sense of Section~\ref{sec:structure}: the answer is DENSE and $\Terminal$ runs on them.
+\end{itemize}
+For a splitter $x$, $H(x)$ and $h(x)$ are as in Section~\ref{sec:structure}, and $\alpha(x)$ is the precision of the search that found $x$: $\alpha_{\mathrm{fine}}$ in phase 0 and $\alpha_{\mathrm{coarse}}$ in phase 1.
+
+\begin{proposition}\label{prop:twostage-tree}\leavevmode
+  \begin{itemize}
+    \item[(a)] Proposition~\ref{prop:tree}(a) holds.
+    \item[(b)] Phase-0 split nodes at the same depth have disjoint index intervals, and so do phase-1 split nodes with the same number of phase-1 split ancestors. Phase incrementing boxes have pairwise disjoint index intervals.
+    \item[(c)] Every DENSE terminal box lies in a phase incrementing box, and the terminal boxes inside a phase incrementing box $A$ form a chain spanning $A$. A run-out box $B$ inside $A$ has $\hat w(B,U) \le \alpha_{\mathrm{fine}}^2\cdot\hat w(A,U)/(12\alpha_{\mathrm{coarse}})$.
+    \item[(d)] If $\alpha_{\mathrm{fine}} \le 1/17$ and $\alpha_{\mathrm{coarse}} \le 1$, every root-to-leaf path contains at most $D_0 = 3\mu^{-1}\log n$ phase-0 split nodes and at most $D_1 = 5\mu^{-1}\log(1/\alpha_{\mathrm{fine}})$ phase-1 split nodes.
+  \end{itemize}
+\end{proposition}
+
+\begin{proof}
+  (a) A failure node does not change the box, and split nodes split as in Section~\ref{sec:algorithm}. (b) As in Proposition~\ref{prop:tree}(b); a path contains at most one failure node. (c) The first claims hold as in (a). For a run-out box, $w(B,U) \le \theta$ and (O1) for $B$ and $A$ give $\hat w(B,U) \le (1+\sigma)\alpha_{\mathrm{fine}}^2\hat w(A,U)/(16\alpha_{\mathrm{coarse}}(1-\sigma)) \le \alpha_{\mathrm{fine}}^2\hat w(A,U)/(12\alpha_{\mathrm{coarse}})$. (d) Phase 0 is Proposition~\ref{prop:tree}(c). The phase-1 split nodes of a path lie in its phase incrementing box $A$ and have width at least $\alpha_{\mathrm{fine}}^2\hat w(A,U)/(17\alpha_{\mathrm{coarse}}) \ge \alpha_{\mathrm{fine}}^3\hat w(A,U)$, and each split shrinks the width by $1 - \mu/2$, so there are at most $1 + 6\mu^{-1}\ln(1/\alpha_{\mathrm{fine}}) \le 5\mu^{-1}\log(1/\alpha_{\mathrm{fine}})$ of them.
+\end{proof}
+
+\paragraph{Reusing Section~\ref{sec:analysis}.} Its proofs use the execution tree only through Proposition~\ref{prop:tree}(a) and \eqref{eq:thm5.1_t_bound}. Here (a) holds by Proposition~\ref{prop:twostage-tree}(a), and \eqref{eq:thm5.1_t_bound} holds with $D = D_0 + D_1$: group the phase-0 split nodes by depth and the phase-1 split nodes by their number of phase-1 split ancestors, and use Proposition~\ref{prop:twostage-tree}(b) and (d). Failure nodes neither change the box nor make a random choice. So Lemmas~\ref{lem:walk}, \ref{lem:terminal}, \ref{lem:general} and \ref{lem:adding-up} hold with $D = D_0 + D_1$, $\alpha_{\mathrm{term}} = \alpha_{\mathrm{coarse}}$ and $\kappa'$ in place of $\kappa$, with the run-out and coarse boxes as the DENSE terminal boxes. A run-out box may have a splitter, but $\Terminal$ runs on it, and none of these proofs uses the absence of a splitter. Only the hypothesis of Lemma~\ref{lem:savings} must be proved anew.
+
+\begin{lemma}[Run-out savings]\label{lem:twostage-savings}
+  Let $A$ be a phase incrementing box, assume the conditions of Corollary~\ref{cor:small-rounding} for $A$ with $\alpha = \alpha_{\mathrm{fine}}$, $32\sigma \le \alpha_{\mathrm{coarse}}^2$ and $\alpha_{\mathrm{coarse}} \le 1/4$, and let $\nu = \mu/2 - \mu^2 - \max(3\alpha_{\mathrm{fine}}, 2\alpha_{\mathrm{coarse}}) \ge 0$. For every DENSE terminal box $B$ inside $A$ let $\mathcal{G}_B$ be any gridchain of $G_{\alpha_{\mathrm{coarse}}}(B,U)$. Then the terminal boxes inside $A$ have saving $\nu^2$:
+  \[
+    \sum_{B\ \text{DENSE terminal},\ B\subseteq A} \hat s(\mathcal{G}_B) \;\le\; (1-\nu^2)\,\hat w(A,U).
+  \]
+\end{lemma}
+
+\begin{proof}
+  Let $a\hat w(A,U)$ and $b\hat w(A,U)$ be the total widths of the coarse and run-out boxes inside $A$, so $a + b \le 1$; the rest of the width of $A$ belongs to EXACT and SPARSE terminal boxes, which do not appear in the sum.
+
+  \emph{The idea.} Two kinds of failed search give savings: the coarse search of each coarse box, and the fine search of $A$. They cannot simply be added. The points that the failed fine search of $A$ forces outside the gridchains may all lie in the coarse boxes, where the coarse searches have already counted them. So we use whichever is better. If the coarse boxes take up at least a $\nu$ fraction of $A$, their own failed searches save at least $\nu^2$. If they take up less, the run-out boxes fill most of $A$, and the fine search still forces them to miss a $\nu$ fraction of $A$.
+
+  \emph{Coarse boxes.} By Lemma~\ref{lem:dichotomy} at precision $\alpha_{\mathrm{coarse}}$, the coarse boxes contribute at most $(1-\nu)a\hat w(A,U)$.
+
+  \emph{Run-out boxes.} Build a chain $\mathcal{C}$ spanning $A$ from the chain of terminal boxes inside $A$: replace each run-out box by its gridchain $\mathcal{G}_B$, and every other box by a zero-height box along its bottom followed by a full-height box at its last index. Each box of $\mathcal{C}$ is small: a coarse gridbox of a run-out box holds at most $\alpha_{\mathrm{coarse}}\hat w(B,U) \le (\alpha_{\mathrm{fine}}^2/12)\hat w(A,U)$ points by (G1) and Proposition~\ref{prop:twostage-tree}(c), and the other boxes hold at most one point, while $\hat w(A,U) \ge 1/\sigma \ge 32/\alpha_{\mathrm{fine}}^2$. So Corollary~\ref{cor:small-rounding} bounds the run-out contribution by $(1-\nu)\hat w(A,U)$; it is also at most $b\hat w(A,U) \le (1-a)\hat w(A,U)$.
+
+  \emph{Combining.} The total is at most $(1-\nu)a + \min(1-a, 1-\nu)$ times $\hat w(A,U)$. If $a \ge \nu$, so the coarse boxes cover a large part of $A$, this is at most $1 - \nu a \le 1 - \nu^2$. If $a < \nu$, so the coarse boxes are too narrow to hold the $\nu$ fraction that the fine search forces off the gridchains, it is less than $(1-\nu)\nu + 1 - \nu = 1 - \nu^2$.
+\end{proof}
+
+\begin{theorem}[Two-phase one level]\label{thm:twostage-onelevel}
+  Assume \eqref{eq:5.1}, and let $\mu = \tau/4$. Assume $\alpha_{\mathrm{fine}} \le 1/17$, $3\alpha_{\mathrm{fine}} \le \mu/16$, $2\alpha_{\mathrm{coarse}} \le \mu/16$ and $\sigma \le \min(\alpha_{\mathrm{fine}},\alpha_{\mathrm{coarse}})^2/32$. Then for every box $U$,
+  \begin{align}
+    \mathbb{E}[\Est_t(U)]\,\hat s(U) \;&\ge\; \LIS(U) - \tau\big(1-c\,\tau^2\big)\hat s(U) - \big(\beta + 2\eta + 21\,\alpha_{\mathrm{fine}}\mu^{-1}\log n + 21\,\alpha_{\mathrm{coarse}}\mu^{-1}\log(1/\alpha_{\mathrm{fine}})\big)\hat w(U), \label{eq:twostage-lower}\\
+    \mathbb{E}[\Est_t(U)]\,\hat s(U) \;&\le\; \LIS(U) + \big(\beta + \alpha_{\mathrm{fine}}\mu^{-1}\log n + \alpha_{\mathrm{coarse}}\mu^{-1}\log(1/\alpha_{\mathrm{fine}})\big)\hat w(U), \label{eq:twostage-upper}
+  \end{align}
+  where $c > 0$ is an absolute constant ($c = 1/2048$ suffices).
+\end{theorem}
+
+\begin{proof}
+  \emph{Terminal box sum.} Apply Lemma~\ref{lem:adding-up} with $D = D_0 + D_1$, $\alpha_{\mathrm{term}} = \alpha_{\mathrm{coarse}}$ and $\lambda = \alpha_{\mathrm{fine}}D_0 + \alpha_{\mathrm{coarse}}D_1$. This $\lambda$ is valid because the phase-0 split nodes, all of which found their splitter at precision $\alpha_{\mathrm{fine}}$, have total width at most $D_0\,\hat s(U)$, and the phase-1 split nodes total at most $D_1\,\hat s(U)$, by Proposition~\ref{prop:twostage-tree}(b) and (d).
+
+  \emph{Terminal box savings.} Group the terminal boxes inside each phase incrementing box $A$ together; by Proposition~\ref{prop:twostage-tree}(c) they form a chain spanning $A$. Every other terminal box is EXACT or SPARSE, and forms a group of its own. By Lemma~\ref{lem:twostage-savings}, the hypothesis of Lemma~\ref{lem:savings} holds with $\nu^2$ in place of $\nu$, where $\nu \ge \mu/4 - \mu/16 \ge \tau/32$. So $\sum_B P_B \le (\tau - (\tau-\mu)\nu^2)\hat s(U)$, and $(\tau-\mu)\nu^2 \ge (3\tau/4)(\tau^2/1024) \ge \tau^3/2048$.
+
+  \emph{Collecting terms.} Use $D_0 \le 3\mu^{-1}\log n$, $D_1 \le 5\mu^{-1}\log(1/\alpha_{\mathrm{fine}})$ and $\mu^{-1}\log(1/\alpha_{\mathrm{fine}}) \ge 16$, together with $\sigma \le \alpha_{\mathrm{fine}}/544$ and $\sigma \le \alpha_{\mathrm{coarse}}/4096$. Then the terms of the lower bound that involve $D_0$, together with $\sigma$, are at most $13\alpha_{\mathrm{fine}}\mu^{-1}\log n$. The terms that involve $D_1$, together with the grid term $3\alpha_{\mathrm{coarse}}$, are at most $21\alpha_{\mathrm{coarse}}\mu^{-1}\log(1/\alpha_{\mathrm{fine}})$. The upper bound has no leak terms, and its coefficient $2\alpha_{\mathrm{coarse}} + 3\sigma(D_0+D_1) + \sigma$ is at most $\alpha_{\mathrm{fine}}\mu^{-1}\log n + \alpha_{\mathrm{coarse}}\mu^{-1}\log(1/\alpha_{\mathrm{fine}})$. Finally $\hat s(U) \le \hat w(U)$.
+\end{proof}
+
+\subsection{Iterating the levels}\label{sec:twostage-iterate}
+
+At level $t$ the safety fraction is $\mu_t = \tau_{t-1}/4$; the precisions are the same at every level.
+
+\begin{corollary}\label{cor:twostage-iterate}
+  Let $K$ be the smallest integer with $(1 + K/1024)^{-1/2} < \delta/4$, so $K = O(1/\delta^2)$. Let
+  \[
+    \eta = \frac{\delta}{16K}, \qquad \alpha_{\mathrm{fine}} = \frac{c\,\delta^2}{K\log n}, \qquad \alpha_{\mathrm{coarse}} = \frac{c\,\delta^2}{K\log(1/\alpha_{\mathrm{fine}})}, \qquad \sigma = \frac{\min(\alpha_{\mathrm{fine}},\alpha_{\mathrm{coarse}})^2}{32},
+  \]
+  for a small absolute constant $c$ ($c = 1/5700$ suffices). Then for every $t \le K$, $\Est_t$ satisfies \eqref{eq:5.1} with primary error $\tau_t = (1 + t/1024)^{-1/2}$ and some slack $\beta_t$, and $\tau_K < \delta/4$ and $\beta_K \le \delta/4$. Moreover $\log(1/\alpha_{\mathrm{fine}}) = O(\log\log n + \log(1/\delta))$.
+\end{corollary}
+
+\begin{proof}
+  Induction as in Corollary~\ref{cor:iterate}, with Theorem~\ref{thm:twostage-onelevel} and $\mu_t = \tau_{t-1}/4$, and Lemma~\ref{lem:decay} with $k = 2$ and $c = 1/2048$. By the choice of $K$, $\tau_K^{-2} = 1 + K/1024 \le 17/\delta^2$, so $\mu_t^{-1} \le 4/\tau_K \le 16.8/\delta$ at every level. In particular $\mu_t \ge \delta/16.8$, so these parameters satisfy the assumptions of Theorem~\ref{thm:twostage-onelevel}. Each level adds slack at most $2\eta + 21\cdot 16.8\,\delta^{-1}\big(\alpha_{\mathrm{fine}}\log n + \alpha_{\mathrm{coarse}}\log(1/\alpha_{\mathrm{fine}})\big) = 2\eta + 706\,c\,\delta/K$, so $\beta_K \le \delta/8 + 706c\,\delta \le \delta/4$. Finally $\log(1/\alpha_{\mathrm{fine}}) = \log(1/c) + \log K + 2\log(1/\delta) + \log\log n$.
+\end{proof}
+
+\begin{lemma}\label{lem:loglog}
+  For every integer $k \ge 4$ and every $n \ge 4$, $(\log\log n)^k \le \log n + (2k\log k)^k$.
+\end{lemma}
+
+\begin{proof}
+  Let $\ell = \log\log n$. If $\ell \le 2k\log k$ the claim is clear. Otherwise, since $y/\log y$ increases for $y \ge e$ and $\log(2k\log k) \le 2\log k$ for $k \ge 4$, we get $\ell/\log\ell > 2k\log k/\log(2k\log k) \ge k$, so $\ell^k = 2^{k\log\ell} < 2^\ell = \log n$.
+\end{proof}
+
+\begin{theorem}[Two-phase descent]\label{thm:twostage-main}
+  With the parameters of Corollary~\ref{cor:twostage-iterate} and $m = \lceil 2\delta^{-2}\ln(2n)\rceil$ runs, the final estimate is within $\delta n$ of $\LIS(f)$ with probability at least $1 - 1/n$. It makes $(1/\delta)^{O(1/\delta^2)}\cdot(\log n)^8$ queries and runs in time $(1/\delta)^{O(1/\delta^2)}\cdot(\log n)^8\cdot\log\log n$.
+\end{theorem}
+
+\begin{proof}
+  Accuracy is as in Theorem~\ref{thm:main}. As there, $Q_t \le RQ_{t-1} + S_{\mathrm{descent}}$, where $S_{\mathrm{descent}}$ is the cost of one descent and $R = 630\alpha_{\mathrm{coarse}}^{-5}\kappa'$, since $\Terminal$ runs the weaker estimator $\kappa'$ times on each of at most $630\alpha_{\mathrm{coarse}}^{-5}$ gridboxes by (G4). As $\kappa' = O(\alpha_{\mathrm{coarse}}^{-2}\log(1/\alpha_{\mathrm{coarse}}))$, we get $R + 1 \le C\alpha_{\mathrm{coarse}}^{-8}$ for an absolute constant $C$, and $Q_K \le (R+1)^K S_{\mathrm{descent}}$.
+
+  \emph{The factor $(R+1)^K$.} By Corollary~\ref{cor:twostage-iterate}, $\alpha_{\mathrm{coarse}}^{-1} \le C'\delta^{-4}\max(\log(1/\delta), \log\log n)$. Bounding the maximum by the sum and applying Lemma~\ref{lem:loglog} with $k = 8K$,
+  \[
+    (R+1)^K \le (C''\delta^{-4})^{8K}\Big(\delta^{-8K} + \log n + (16K\log(8K))^{8K}\Big) = (1/\delta)^{O(1/\delta^2)}\cdot\log n.
+  \]
+
+  \emph{The descent.} A descent visits at most $D_0 + D_1 + 1 = \delta^{-O(1)}\log n$ boxes. One oracle call makes $O(\eta^{-1}\sigma^{-2}\log n) = \delta^{-O(1)}(\log n)^5$ queries, since $\sigma^{-2} = \delta^{-O(1)}(\log n)^4$. So $S_{\mathrm{descent}} = \delta^{-O(1)}(\log n)^6$, and with the $m$ runs the total is $(1/\delta)^{O(1/\delta^2)}(\log n)^8$. In all, the eight factors of $\log n$ are one from $(R+1)^K$, one from the number of boxes on a descent, four from $\sigma^{-2}$ and one more from the sample size of the oracle, and one from the $m$ runs.
+
+  \emph{Running time.} The time obeys the same recurrence with $S_{\mathrm{descent}}$ replaced by the time of one descent plus $\Terminal$'s own work. At a box, with $N = \delta^{-O(1)}(\log n)^5$ sample points, sorting takes $O(N\log N)$; counting the sample in each of the $O(\alpha_{\mathrm{fine}}^{-3})$ gridboxes between consecutive row lines, with one extra row below and above $B$, and storing two-dimensional prefix sums takes $O(N + \alpha_{\mathrm{fine}}^{-3})$; then each of the $O(\alpha_{\mathrm{fine}}^{-4})$ safety and balance estimates is a rectangle count answered by four lookups. So a box takes $\delta^{-O(1)}(\log n)^5\log\log n$ time. Coarse boxes and $\Terminal$'s dynamic program are cheaper, being polynomial in $\alpha_{\mathrm{coarse}}^{-1}$.
+\end{proof}
+
+%==============================================================
+\section{Distance to monotonicity}\label{sec:distance-overview}
+
+Write $\loss_f = n - \LIS(f)$ for the number of points outside a longest increasing subsequence of $f$, so that $\varepsilon_f = \loss_f/n$. This section states a \emph{multiplicative} estimate of $\varepsilon_f$, one within a factor $1+\gamma$ of the true value, with no additive error, and a matching lower bound in $\varepsilon_f$. The estimate uses the estimators of Sections~\ref{sec:iterate} and \ref{sec:twostage} only as black boxes, through the following guarantee.
+
+\begin{definition}[Additive estimator]\label{def:additive}
+  Let $\delta' \in (0,1]$. An \emph{additive estimator with accuracy $\delta'$} is a randomized algorithm $A$ that, given query access to an array $g$ of $N \le n$ distinct numbers, returns a number $A(g) \in [0,N]$ with
+  \[
+    \big|\mathbb{E}[A(g)] - \LIS(g)\big| \;\le\; \delta' N.
+  \]
+  We write $T(\delta')$ for the largest number of queries it makes on an array of length at most $n$.
+\end{definition}
+
+Both estimators of this paper are additive estimators. Running $\Est_K$ once on the bounding box of $g$, with the parameters of Corollary~\ref{cor:iterate} or Corollary~\ref{cor:twostage-iterate} for $\delta = \delta'$, and multiplying by $N$ gives expected error at most $(\tau_K + \beta_K)N \le \delta' N/2$. One run makes at most $(R+1)^K S_{\mathrm{descent}}$ queries, which is $(\delta'^{-1}\log n)^{O(1/\delta')}$ by the proof of Theorem~\ref{thm:main} and $(1/\delta')^{O(1/\delta'^2)}\cdot(\log n)^7$ by the proof of Theorem~\ref{thm:twostage-main}.
+
+\begin{theorem}[Distance to monotonicity]\label{thm:distance-main}
+  Assume $\varepsilon_f > 0$ and $n \ge 32$, let $\gamma \in [1/n, 1]$, and let $A$ be an additive estimator with accuracy $c_0\gamma^2/64$, with $c_0 = 1/2560$. There is an algorithm that, with probability at least $1 - 1/n$, outputs $\varepsilon_{\mathrm{est}}$ with $\varepsilon_{\mathrm{est}} \le \varepsilon_f \le (1+\gamma)\,\varepsilon_{\mathrm{est}}$, using
+  \[
+    O\big(\gamma^{-2}\varepsilon_f^{-1}\log n\big)\cdot\Big(T\big(c_0\gamma^2/64\big) + O\big(\gamma^{-2}\log^4 n\big)\Big)
+  \]
+  queries. With the estimator of Theorem~\ref{thm:main} as $A$ this is $(\gamma^{-1}\log n)^{O(\gamma^{-2})}\cdot\varepsilon_f^{-1}$ queries, and with the estimator of Theorem~\ref{thm:twostage-main} it is $(1/\gamma)^{O(\gamma^{-4})}\cdot\varepsilon_f^{-1}\cdot(\log n)^8$ queries.
+\end{theorem}
+
+For $\gamma < 1/n$, querying every index costs $n \le 1/\gamma$ queries and gives $\varepsilon_f$ exactly, so the restriction $\gamma \ge 1/n$ costs nothing. The algorithm has two steps.
+\begin{itemize}
+  \item \emph{A descent without leaks} (Section~\ref{sec:lossform}, Theorem~\ref{thm:loss-bias}). One run makes one descent and at most one call of $A$, and outputs a number $\mathrm{out} \in [0,1]$ with $|n\,\mathbb{E}[\mathrm{out}] - \LIS(f)| \le \gamma\,\loss_f + n^{-2}$. There is no additive error term: the only error is a fraction $\gamma$ of the loss.
+  \item \emph{Counting the runs} (Section~\ref{sec:distance}). The number $1 - \mathrm{out}$ has mean about $\varepsilon_f$ and lies in $[0,1]$, so its variance is at most about $\varepsilon_f$, and $O(\gamma^{-2}\varepsilon_f^{-1}\log n)$ runs estimate its mean within a factor $1 + O(\gamma)$. A doubling search finds this number of runs without knowing $\varepsilon_f$.
+\end{itemize}
+
+The dependence on $\varepsilon_f$ cannot be improved.
+
+\begin{proposition}[Lower bound]\label{prop:lower}
+  Let $\gamma < 1$ and $1 \le k \le n/8$. Every randomized algorithm that, for every $f$ with $\loss_f \in \{k, 2k\}$, outputs with probability at least $2/3$ an $\varepsilon_{\mathrm{est}}$ with $\varepsilon_{\mathrm{est}} \le \varepsilon_f \le (1+\gamma)\varepsilon_{\mathrm{est}}$ makes at least $n/(18k)$ queries on some such input. In particular $\Omega(1/\varepsilon_f)$ queries are necessary.
+\end{proposition}
+
+\begin{proof}
+  Let $f_0(i) = i$, and for $j \in \{k, 2k\}$ let $\mathcal{D}_j$ be the distribution of the array obtained from $f_0$ by swapping the entries of $j$ pairs chosen uniformly at random among the $\lfloor n/2\rfloor$ disjoint pairs $(2t-1, 2t)$. An increasing sequence contains at most one entry of each swapped pair, and taking one from each pair gives an increasing sequence, so every array in the support of $\mathcal{D}_j$ has loss exactly $j$. The two answers are different: for loss $k$ the output must lie in $[\varepsilon/(1+\gamma), \varepsilon]$ with $\varepsilon = k/n$, and for loss $2k$ in $[2\varepsilon/(1+\gamma), 2\varepsilon]$, and these intervals are disjoint since $1 + \gamma < 2$.
+
+  By Yao's principle it suffices to consider a deterministic algorithm with $q$ queries against the input drawn from $\mathcal{D}_k$ or $\mathcal{D}_{2k}$ with probability $1/2$ each. Run it on $f_0$, and let $Q$ be its set of queries. On any other input it makes the same queries and gives the same output unless one of the queries in $Q$ lands on a swapped index. Under $\mathcal{D}_j$, a fixed index is swapped with probability $j/\lfloor n/2\rfloor \le 3j/n$, so this happens with probability at most $6kq/n$ under either distribution. If $6kq/n < 1/3$, the algorithm gives the answer of $f_0$, the same answer, with probability above $2/3$ under both distributions, and so errs with probability above $1/3$ under one of them. Hence $q \ge n/(18k)$.
+\end{proof}
+
+%==============================================================
+\section{A descent without leaks}\label{sec:lossform}
+
+Fix $\gamma \in (0, 1]$ and an additive estimator $A$ with accuracy $c_0\gamma^2$. This section builds one randomized run, $\REst$, whose expected output is within a fraction $\gamma$ of the loss of $\LIS(f)$, with no additive term (Theorem~\ref{thm:loss-bias}). It uses neither the oracle of Section~\ref{sec:oracle} nor grids. Its parameters are
+\[
+  \mu = \frac{\gamma}{32}, \qquad c_0 = \frac{1}{2560}, \qquad \omega = \Big\lceil \frac{2}{c_0\gamma^2} \Big\rceil, \qquad s = \lceil 10\log n\rceil, \qquad s_0 = \lceil 30\,\mu^{-1}\ln n\rceil.
+\]
+
+\paragraph{The universe is $\mathbb{B}$.} Throughout this section the universe is $U = \mathbb{B}$. So the strip $\st(B) = \st(B,\mathbb{B})$ of a box $B$ consists of the input points whose index lies in $1(B)$, one for each index, and the width $\hat w(B) = |1(B)|$ is known without queries. Fix a longest increasing subsequence $L$ of $f$, and write
+\[
+  N_B \;=\; |\st(B) \setminus L|
+\]
+for the number of points of the strip of $B$ that are not in $L$. If a chain of boxes spans $\mathbb{B}$, their strips partition the input points, so the numbers $N_B$ over the chain add up to $\loss_f$.
+
+\paragraph{The array of a box.} The black box needs an array whose length is known without queries. Which indices of $B$ have values in $2(B)$ is not known in advance, so we keep every index of $B$ and move the others below $B$, in decreasing order. For a box $B$, let $g_B$ be the array on the indices of $B$, of length $\hat w(B)$, with $g_B(i) = f(i)$ if $f(i) \in 2(B)$, and $g_B(i) = b - i$ otherwise, where $b$ is the bottom side of $B$. A query to $g_B$ is one query to $f$. The entries of the second kind lie below all entries of the first kind and decrease with $i$. So an increasing sequence of $g_B$ contains at most one of them, and the rest is an increasing sequence of points of $B$. Hence
+\begin{equation}\label{eq:gB}
+  \LIS(B) \;\le\; \LIS(g_B) \;\le\; \LIS(B) + 1.
+\end{equation}
+
+\subsection{Good indices and the algorithm}\label{sec:leakfree-alg}
+
+\begin{definition}[Good and bad indices]\label{def:good}
+  Let $B$ be a box and $i \in 1(B)$. An index interval $I$ is \emph{adjacent} to $i$ if it is of the form $\{i+1,\dots,j\}$ (to the right of $i$) or $\{j,\dots,i-1\}$ (to the left of $i$). For such $I$, $\viol(i,I)$ is the number of $j \in I$ whose point violates $(i,f(i))$: those with $f(j) < f(i)$ if $I$ lies to the right of $i$, and with $f(j) > f(i)$ if it lies to the left. For $c > 0$, $i$ is \emph{$c$-good in $B$} if $f(i) \in 2(B)$ and
+  \[
+    \viol(i,I) \;\le\; c\,|I| \qquad \text{for every index interval } I \subseteq 1(B) \text{ adjacent to } i.
+  \]
+  Otherwise $i$ is \emph{$c$-bad in $B$}. The \emph{middle} $M(B)$ is the set of $i \in 1(B)$ with at least $\lceil\mu\hat w(B)\rceil$ indices of $1(B)$ strictly on each side of $i$.
+\end{definition}
+
+Goodness is the safety condition of Definition~\ref{def:splitter} with two changes: it is required of every adjacent interval, at every scale, and it is relative, with no additive term. It is the notion behind the classical estimates of the distance to monotonicity within a factor about $2$ [TODO: cite Ailon, Chazelle, Comandur and Liu].
+
+For $i$ with $f(i) \in 2(B)$, the \emph{corner} of $i$ is $x_i = (i + 1/2,\, f(i) + 1/2)$. If moreover $i \in M(B)$, then $x_i$ lies inside $B$, and $\BL(B,x_i)$ and $\TR(B,x_i)$ form a chain spanning $B$, with index sets $\{j \in 1(B) : j \le i\}$ and $\{j \in 1(B) : j > i\}$.
+
+$\Test(i,B)$ (Algorithm~\ref{alg:test}) checks goodness at the dyadic scales on both sides, each with a sample drawn from that interval. The \emph{dyadic intervals} of $i$ on one side are, for $j = 0, 1, \dots$, the first $\min(2^j, r)$ indices of $1(B)$ on that side of $i$, where $r$ is the number of indices of $1(B)$ on that side; there are at most $\log n + 2$ of them on each side.
+
+\begin{algorithm}[htb]
+  \caption{$\Test(i,B)$, for a box $B$ and $i \in 1(B)$. Output: accept or reject.}\label{alg:test}
+  \begin{algorithmic}[1]
+    \State Query $f(i)$. \textbf{If} $f(i) \notin 2(B)$, \Return reject
+    \For{each side of $i$ and each dyadic interval $I$ of $i$ on that side}
+    \If{$|I| \le s_0$}
+    \State Query every index of $I$, and let $\phi = \viol(i,I)/|I|$
+    \Else
+    \State Query $s_0$ indices of $I$, chosen uniformly and independently, and let $\phi$ be the fraction whose point violates $(i,f(i))$
+    \EndIf
+    \State \textbf{If} $\phi > 2\mu$, \Return reject
+    \EndFor
+    \State \Return accept
+  \end{algorithmic}
+\end{algorithm}
+
+\begin{algorithm}[htb]
+  \caption{$\REst(B)$, for a box $B \subseteq \mathbb{B}$. Output: a number in $[0,1]$.}\label{alg:rest}
+  \begin{algorithmic}[1]
+    \If{$\hat w(B) \le \omega$}
+    \State Query every index of $1(B)$. \Return $\LIS(B)/\hat w(B)$ \Comment{$B$ is \emph{exact}; $0$ if $\hat w(B) = 0$}
+    \EndIf
+    \State Choose $s$ indices of $M(B)$ uniformly and independently, and run $\Test$ on each.
+    \If{none is accepted}
+    \State \Return $A(g_B)/\hat w(B)$ \Comment{$B$ is \emph{failed}}
+    \EndIf
+    \State $i \gets$ the first accepted index; $x \gets x_i$ \Comment{the \emph{splitter}}
+    \State With probability $|\{j \in 1(B) : j \le i\}|/\hat w(B)$: \Return $\REst(\BL(B,x))$
+    \State Otherwise: \Return $\REst(\TR(B,x))$
+  \end{algorithmic}
+\end{algorithm}
+
+A \emph{run} is one call of $\REst(\mathbb{B})$ with fresh random bits. It makes one descent and at most one call of $A$, and its output lies in $[0,1]$, since $A(g_B) \in [0,\hat w(B)]$. Unlike Algorithm~\ref{alg:est}, the probability of each move is an exact count of indices, not an estimate.
+
+\subsection{The tester and the execution tree}\label{sec:leakfree-tree}
+
+\begin{lemma}[Tester]\label{lem:tester}
+  Let $B$ be a box and $i \in 1(B)$.
+  \begin{itemize}
+    \item[(a)] If $i$ is $\mu$-good in $B$, then $\Test(i,B)$ rejects with probability at most $2(\log n + 2)\,n^{-10}$.
+    \item[(b)] If $f(i) \in 2(B)$ and $i$ is $8\mu$-bad in $B$, then $\Test(i,B)$ accepts with probability at most $n^{-10}$.
+  \end{itemize}
+  $\Test(i,B)$ makes at most $1 + 2(\log n + 2)s_0 = O(\mu^{-1}\log^2 n)$ queries.
+\end{lemma}
+
+\begin{proof}
+  (a) Every dyadic interval $I$ of $i$ has $\viol(i,I) \le \mu|I|$. An exactly counted interval does not reject. For a sampled one, the number of violating samples is a sum of $s_0$ independent indicators, each with mean at most $\mu$, so by the Chernoff bound it exceeds $2\mu s_0$ with probability at most $e^{-\mu s_0/3} \le n^{-10}$. Take a union bound over the at most $2(\log n + 2)$ dyadic intervals.
+
+  (b) Some index interval $I \subseteq 1(B)$ adjacent to $i$, say of length $m$, has $\viol(i,I) > 8\mu m$. Let $j$ be the smallest integer with $2^j \ge m$, and $I'$ the $j$-th dyadic interval of $i$ on the side of $I$. Since $I \subseteq 1(B)$, $I' \supseteq I$, and $|I'| \le 2^j < 2m$. So $\viol(i,I') \ge \viol(i,I) > 8\mu m > 4\mu|I'|$. If $I'$ is counted exactly, the test rejects. Otherwise each sample violates with probability $p > 4\mu$, and by the Chernoff bound the number of violating samples is at most $2\mu s_0 \le ps_0/2$ with probability at most $e^{-ps_0/8} \le e^{-\mu s_0/2} \le n^{-10}$.
+\end{proof}
+
+\paragraph{Fixed random choices.} As in Section~\ref{sec:structure}, a run chooses candidates and tests them (Algorithm~\ref{alg:rest}) at most once on each box, so its output has the same distribution if these choices, the candidates and all the samples of their tests, are made in advance, independently, for every box that the descent could reach. These boxes have their sides at $i \pm 1/2$, at $f(i) \pm 1/2$, or on $\mathbb{B}$, so there are at most $(n+2)^4$ of them. Call the advance choices \emph{good} if, at every box $B$ with $\hat w(B) > \omega$,
+\begin{itemize}
+  \item every test satisfies the conclusions of Lemma~\ref{lem:tester}, that is, no $\mu$-good candidate is rejected and no $8\mu$-bad candidate with $f(i) \in 2(B)$ is accepted; and
+  \item if fewer than half of the indices of $M(B)$ are $\mu$-bad, at least one candidate is $\mu$-good.
+\end{itemize}
+The second condition fails at a box with probability at most $2^{-s} \le n^{-10}$. With $s(2\log n + 5)$ tests per box, a union bound over the boxes shows that the advance choices are good except with probability at most $(n+2)^4\big(s(2\log n + 5) + 1\big)n^{-10} \le n^{-3}$, for $n \ge 32$. Until the end of the proof of Theorem~\ref{thm:loss-bias} the advance choices are fixed and good. The only remaining randomness is in the moves of the descent and in the calls of $A$.
+
+\paragraph{The execution tree.} As in Section~\ref{sec:structure}, its nodes are the boxes that the descent can reach, with root $\mathbb{B}$. A node is a \emph{split node} if some candidate is accepted there, and its children are $\BL(B,x)$ and $\TR(B,x)$ for its splitter $x$. The other nodes are the \emph{terminal boxes}, which are exact or failed. For the corner $x$ of a terminal box that is a splitter, let $H(x)$ be the split node where it was accepted.
+
+\begin{proposition}[Execution tree]\label{prop:leakfree-tree}\leavevmode
+  \begin{itemize}
+    \item[(a)] The terminal boxes form a chain spanning $\mathbb{B}$. Every corner of a terminal box is a corner of $\mathbb{B}$ or a splitter $x = x_i$, and then $i$ is $8\mu$-good in $H(x)$.
+    \item[(b)] Every root-to-leaf path contains at most $\mu^{-1}\ln n + 2$ nodes.
+    \item[(c)] $n\,\mathbb{E}[\REst(\mathbb{B})] = \sum_B \hat w(B)\,\mathbb{E}[\mathrm{out}_B]$, the sum over the terminal boxes, where $\mathrm{out}_B$ is the output of the call reached at $B$.
+  \end{itemize}
+\end{proposition}
+
+\begin{proof}
+  (a) As in Proposition~\ref{prop:tree}(a), since splitting $B$ at $x_i$ with $i \in M(B)$ replaces $B$ by a chain spanning it. An accepted candidate has $f(i) \in 2(H(x))$, so by the advance choices being good it is $8\mu$-good in $H(x)$.
+
+  (b) A splitter $i$ lies in $M(B)$, so each child has at most $(1-\mu)\hat w(B)$ indices. A split node has more than $\omega \ge 1$ indices, so a path has at most $\log_{1/(1-\mu)} n + 1 \le \mu^{-1}\ln n + 1$ split nodes.
+
+  (c) At a split node $B$ with splitter $x_i$, the descent moves to $\BL(B,x_i)$ with probability exactly $\hat w(\BL(B,x_i))/\hat w(B)$, so $\hat w(B)\,\mathbb{E}[\mathrm{out}_B] = \hat w(\BL(B,x_i))\,\mathbb{E}[\mathrm{out}_{\BL(B,x_i)}] + \hat w(\TR(B,x_i))\,\mathbb{E}[\mathrm{out}_{\TR(B,x_i)}]$. Summing over the split nodes telescopes, as in Lemma~\ref{lem:walk}, but with no error term.
+\end{proof}
+
+\subsection{The cut lemma and the bad-index count}\label{sec:leakfree-lemmas}
+
+The next lemma replaces Lemma~\ref{lem:splitters}: the points of $L$ lost when a terminal box is cut out are bounded by a fraction of the points outside $L$ in its strip, with no leak.
+
+\begin{lemma}[Cut]\label{lem:cut}
+  Let $B$ be a terminal box. At most $16\mu\,N_B$ points of $L$ lie in $\st(B)$ but outside $B$.
+\end{lemma}
+
+\begin{proof}
+  \emph{Below $B$.} Let $x$ be the bottom-left corner of $B$. If $x$ is the corner of $\mathbb{B}$, no point of $\st(B)$ lies below $B$. Otherwise $x = x_i$, and $B \subseteq \TR(H(x),x)$, so $1(B)$ begins at $i+1$ and the bottom of $B$ is at $f(i) + 1/2$. A point of $\st(B)$ below $B$ has index greater than $i$ and value less than $f(i)$, so it violates $(i,f(i))$. Let $\ell$ be the number of points of $L$ in $\st(B)$ below $B$. If $\ell > 0$, let $S_x$ be the index interval from $i+1$ to the index of the last of them. Every point of $L$ with index in $S_x$ has value at most that of this last point, so it lies below $B$; hence the points of $L$ in $\st(S_x)$ are exactly these $\ell$ points, and $|S_x| = \ell + k$, where $k$ is the number of points of $\st(S_x)$ not in $L$. $S_x \subseteq 1(B) \subseteq 1(H(x))$ is adjacent to $i$ on the right, and $i$ is $8\mu$-good in $H(x)$ by Proposition~\ref{prop:leakfree-tree}(a), so
+  \[
+    \ell \;\le\; \viol(i,S_x) \;\le\; 8\mu(\ell + k), \qquad\text{hence}\qquad \ell \;\le\; \frac{8\mu}{1-8\mu}\,k \;\le\; 16\mu\,k,
+  \]
+  since $8\mu \le 1/4$.
+
+  \emph{Above $B$.} Let $y = x_{i'}$ be the top-right corner of $B$, if it is not the corner of $\mathbb{B}$. Then $B \subseteq \BL(H(y),y)$, so $1(B)$ ends at $i'$ and the top of $B$ is at $f(i')+1/2$. The point $(i',f(i'))$ lies in $B$, and every point of $\st(B)$ above $B$ has index less than $i'$ and value greater than $f(i')$, so it violates $(i',f(i'))$. The same argument, with $S_y$ the index interval from the first point of $L$ above $B$ to $i'-1$, bounds these points by $16\mu k'$, where $k'$ is the number of points of $\st(S_y)$ not in $L$.
+
+  Every point of $L$ below $B$ precedes every point of $L$ above $B$, so $S_x$ and $S_y$ are disjoint and $k + k' \le N_B$.
+\end{proof}
+
+The next lemma replaces the dichotomy lemma. It counts bad indices against the points outside $L$, with no grid and no error term.
+
+\begin{lemma}[Bad-index count]\label{lem:bad-count}
+  Let $B$ be a terminal box. The number of $\mu$-bad indices in $B$ is at most $(5/\mu)\,N_B$.
+\end{lemma}
+
+\begin{proof}
+  A $\mu$-bad index $i \in 1(B)$ is of one of three kinds.
+  \begin{enumerate}
+    \item \emph{$(i,f(i)) \notin L$.} There are at most $N_B$ such indices.
+    \item \emph{$(i,f(i)) \in L$ and $f(i) \notin 2(B)$.} Then $(i,f(i))$ is a point of $L$ in $\st(B)$ outside $B$, and by Lemma~\ref{lem:cut} there are at most $16\mu N_B$ such indices.
+    \item \emph{$(i,f(i)) \in L$ and $f(i) \in 2(B)$.} Then some index interval $I \subseteq 1(B)$ adjacent to $i$, its \emph{certificate}, has $\viol(i,I) > \mu|I|$. The points that violate $(i,f(i))$ are not in $L$, since $L$ is increasing and contains $(i,f(i))$.
+  \end{enumerate}
+  Consider the indices of the third kind whose certificate lies to their right. Choose $i_1$ to be the smallest, with certificate $\{i_1 + 1,\dots,j_1\}$; then $i_2$ the smallest one greater than $j_1$, with certificate $\{i_2+1,\dots,j_2\}$; and so on. The chosen certificates are pairwise disjoint, and every index of this kind lies in some $\{i_k,\dots,j_k\}$: an index between $j_k$ and $i_{k+1}$ would have been chosen instead of $i_{k+1}$. The violators of the chosen certificates are distinct points of $\st(B)$ not in $L$. So the number of these indices is at most
+  \[
+    \sum_k \big(|I_k| + 1\big) \;\le\; 2\sum_k |I_k| \;<\; \frac{2}{\mu}\sum_k \viol(i_k,I_k) \;\le\; \frac{2}{\mu}\,N_B.
+  \]
+  The indices whose certificate lies to their left are handled the same way, from right to left. In total there are at most $(1 + 16\mu + 4/\mu)N_B \le (5/\mu)N_B$ bad indices, since $\mu \le 1/32$.
+\end{proof}
+
+\begin{corollary}[Robust dichotomy]\label{cor:robust}
+  If $B$ is a failed terminal box, then $N_B \ge (\mu/20)\,\hat w(B)$.
+\end{corollary}
+
+\begin{proof}
+  No candidate was accepted at $B$, so no candidate was $\mu$-good, and since the advance choices are good, at least half of the indices of $M(B)$ are $\mu$-bad. Since $|M(B)| \ge (1-2\mu)\hat w(B) - 2$, $\mu \le 1/32$ and $\hat w(B) > \omega \ge 32$, this is at least $\hat w(B)/4$ indices. By Lemma~\ref{lem:bad-count}, $N_B \ge (\mu/5)\,\hat w(B)/4$.
+\end{proof}
+
+Compare Lemma~\ref{lem:dichotomy}: when a search fails there, every gridchain misses $(\mu/2 - \mu^2 - 2\alpha)\hat w(B,U)$ points of the strip, a statement about width. Here the conclusion is about the points outside $L$, which is what an estimate in terms of the loss needs. The proof needs neither the grid, nor balance of the corners, nor estimates: the search is only a way to find a good middle index when half of them are good.
+
+\subsection{The bias of one run}\label{sec:leakfree-bias}
+
+\begin{theorem}[No additive error]\label{thm:loss-bias}
+  One run makes at most $(\mu^{-1}\ln n + 2)\cdot s\cdot O(\mu^{-1}\log^2 n) + \omega + T(c_0\gamma^2) = T(c_0\gamma^2) + O(\gamma^{-2}\log^4 n)$ queries, and
+  \[
+    \Big|\,n\,\mathbb{E}[\REst(\mathbb{B})] - \LIS(f)\,\Big| \;\le\; \gamma\,\loss_f + n^{-2}.
+  \]
+\end{theorem}
+
+\begin{proof}
+  \emph{Cost.} By Proposition~\ref{prop:leakfree-tree}(b) and Lemma~\ref{lem:tester}, plus at most $\omega$ queries at an exact box and one call of $A$.
+
+  \emph{Bias.} Assume first that the advance choices are fixed and good. Let $B$ be a terminal box. If $B$ is exact, $\hat w(B)\,\mathrm{out}_B = \LIS(B)$. If $B$ is failed, $\hat w(B)\,\mathbb{E}[\mathrm{out}_B] = \mathbb{E}[A(g_B)]$, which is within $c_0\gamma^2\hat w(B)$ of $\LIS(g_B)$, hence within $c_0\gamma^2\hat w(B) + 1 \le 2c_0\gamma^2\hat w(B)$ of $\LIS(B)$, by \eqref{eq:gB} and $\hat w(B) > \omega$. By Corollary~\ref{cor:robust} and $\mu = \gamma/32$, $c_0 = 1/2560$,
+  \[
+    \Big|\hat w(B)\,\mathbb{E}[\mathrm{out}_B] - \LIS(B)\Big| \;\le\; 2c_0\gamma^2\cdot\frac{20}{\mu}\,N_B \;=\; 1280\,c_0\,\gamma\,N_B \;=\; \frac{\gamma}{2}\,N_B.
+  \]
+  By Proposition~\ref{prop:leakfree-tree}(a) and \eqref{eq:chain-sums}, $\sum_B \LIS(B) \le \LIS(f)$. In the other direction, $L \cap B$ is an increasing sequence in $B$, and the strips of the terminal boxes partition the input points, so by Lemma~\ref{lem:cut}
+  \[
+    \sum_B \LIS(B) \;\ge\; \sum_B |L \cap B| \;=\; \LIS(f) - \sum_B \big|(L \cap \st(B))\setminus B\big| \;\ge\; \LIS(f) - 16\mu\,\loss_f \;=\; \LIS(f) - \frac{\gamma}{2}\,\loss_f.
+  \]
+  Combining these with Proposition~\ref{prop:leakfree-tree}(c) and $\sum_B N_B = \loss_f$ gives $|n\,\mathbb{E}[\REst(\mathbb{B})] - \LIS(f)| \le \gamma\,\loss_f$ for fixed good advance choices.
+
+  \emph{Bad advance choices.} They have probability at most $n^{-3}$, and the output lies in $[0,1]$, so removing the assumption moves $n\,\mathbb{E}[\REst(\mathbb{B})]$ by at most $n^{-2}$.
+\end{proof}
+
+Averaging runs also gives an estimate of $\LIS(f)$ with error a fraction of the loss plus an additive term, as in the earlier versions, now with the additive term costing only the number of runs.
+
+\begin{corollary}[Loss form]\label{cor:loss-form}
+  Let $\delta \in (0,1]$ and $p \in (0,1)$. The average $X$ of $m = \lceil 2\delta^{-2}\ln(2/p)\rceil$ runs, times $n$, satisfies $|X - \LIS(f)| \le \gamma\,\loss_f + \delta n + n^{-2}$ with probability at least $1 - p$.
+\end{corollary}
+
+\begin{proof}
+  Theorem~\ref{thm:loss-bias}, and Hoeffding's inequality for the $m$ outputs, which lie in $[0,1]$.
+\end{proof}
+
+%==============================================================
+\section{Counting the runs}\label{sec:distance}
+
+Theorem~\ref{thm:loss-bias} has no additive term, so the number of runs is the only place where $\varepsilon_f$ enters. One minus the output of a run lies in $[0,1]$ and has mean about $\varepsilon_f$, so its variance is at most about $\varepsilon_f$. We use Bernstein's inequality: if $Y_1,\dots,Y_m$ are independent, lie in $[0,1]$ and have mean $\nu$, then their average $\bar Y$ satisfies
+\begin{equation}\label{eq:bernstein}
+  \Pr\big[|\bar Y - \nu| > t\big] \;\le\; 2\exp\!\Big(-\frac{m t^2}{2(\nu + t/3)}\Big),
+\end{equation}
+since each $Y_k$ has variance at most $\mathbb{E}[Y_k^2] \le \nu$.
+
+\begin{proof}[Proof of Theorem~\ref{thm:distance-main}]
+  \emph{The algorithm.} Use the runs of Section~\ref{sec:lossform} with $\gamma/8$ in place of $\gamma$; they call $A$ with accuracy $c_0(\gamma/8)^2 = c_0\gamma^2/64$. For $i = 1, 2, \ldots$, make $m_i = \lceil 16384\,\gamma^{-2}\,2^i\ln n\rceil$ new runs, and let $\hat Y_i$ be the average of $1 - \mathrm{out}$ over them. Stop at the first $i$ with $\hat Y_i \ge 2^{-i}$, and output $\varepsilon_{\mathrm{est}} = \hat Y_i/(1+\gamma/4)$.
+
+  \emph{The mean.} Let $\nu = 1 - \mathbb{E}[\mathrm{out}]$ be the mean of $1 - \mathrm{out}$ for one run. By Theorem~\ref{thm:loss-bias}, $|\nu - \varepsilon_f| \le (\gamma/8)\varepsilon_f + n^{-3}$. Since $\varepsilon_f \ge 1/n$, $\gamma \ge 1/n$ and $n \ge 32$, we have $n^{-3} \le \gamma\varepsilon_f/24$, so
+  \begin{equation}\label{eq:nu}
+    \Big(1 - \frac{\gamma}{6}\Big)\varepsilon_f \;\le\; \nu \;\le\; \Big(1 + \frac{\gamma}{6}\Big)\varepsilon_f.
+  \end{equation}
+
+  \emph{One round.} Let $M_i = \max(\nu, 2^{-i})$ and $t = (\gamma/32)M_i$. Then $\nu + t/3 \le 2M_i$, so by \eqref{eq:bernstein} the probability that $|\hat Y_i - \nu| > t$ is at most $2\exp(-m_i\gamma^2 M_i/4096) \le 2n^{-4}$, since $2^iM_i \ge 1$. Assume this event fails in every round that is run; we show below that there are fewer than $\log(8n)$ rounds, so this holds with probability at least $1 - 2\log(8n)\,n^{-4} \ge 1 - 1/n$.
+
+  \emph{Stopping is correct.} Suppose the loop stops at round $i$. If $\nu < 2^{-i}/2$, then $M_i = 2^{-i}$ and $\hat Y_i \le \nu + (\gamma/32)2^{-i} < 2^{-i}$, a contradiction. So $\nu \ge 2^{-i}/2$, hence $M_i \le 2\nu$ and $|\hat Y_i - \nu| \le (\gamma/16)\nu$. With \eqref{eq:nu}, using $\gamma \le 1$,
+  \[
+    \Big(1 - \frac{\gamma}{4}\Big)\varepsilon_f \;\le\; \Big(1 - \frac{\gamma}{16}\Big)\Big(1-\frac{\gamma}{6}\Big)\varepsilon_f \;\le\; \hat Y_i \;\le\; \Big(1 + \frac{\gamma}{16}\Big)\Big(1+\frac{\gamma}{6}\Big)\varepsilon_f \;\le\; \Big(1 + \frac{\gamma}{4}\Big)\varepsilon_f.
+  \]
+  The right end gives $\varepsilon_{\mathrm{est}} \le \varepsilon_f$. The left end gives $\varepsilon_f \le \varepsilon_{\mathrm{est}}(1+\gamma/4)/(1-\gamma/4) \le (1+\gamma)\varepsilon_{\mathrm{est}}$, since $(1+\gamma)(1-\gamma/4) \ge 1 + \gamma/2$ for $\gamma \le 1$.
+
+  \emph{The loop stops in time.} Let $j$ be the first $i \ge 1$ with $2^{-i} \le \nu/2$. Then $M_j = \nu$ and $\hat Y_j \ge (1 - \gamma/32)\nu \ge \nu/2 \ge 2^{-j}$, so the loop stops by round $j$. Also $2^{-j} > \nu/4$: for $j = 1$ because $\nu \le 1$, and for $j \ge 2$ because $2^{-(j-1)} > \nu/2$. By \eqref{eq:nu}, $\nu \ge \varepsilon_f/2 \ge 1/(2n)$, so $j < \log(8n)$.
+
+  \emph{Cost.} The rounds make $\sum_{i \le j} m_i \le 2m_j + j = O(\gamma^{-2}\nu^{-1}\log n) = O(\gamma^{-2}\varepsilon_f^{-1}\log n)$ runs, each costing $T(c_0\gamma^2/64) + O(\gamma^{-2}\log^4 n)$ queries by Theorem~\ref{thm:loss-bias}. For the two instances, insert the cost of one run of $\Est_K$ at accuracy $c_0\gamma^2/64$, given after Definition~\ref{def:additive}; in both, the second term is absorbed by the first.
+\end{proof}
+
+%==============================================================
+% \section{Concluding remarks}\label{sec:conclusion}
+
+% \paragraph{The dependence on $\delta$.} The two-phase descent needs $\Theta(1/\delta^2)$ levels because a run-out box gets its saving only collectively, through its phase incrementing box (Lemma~\ref{lem:twostage-savings}). Whether $(1/\delta)^{O(1/\delta)}\cdot(\log n)^{O(1)}$ is achievable, combining the decay rate of Section~\ref{sec:iterate} with the absolute exponent of Section~\ref{sec:twostage}, is open. Such an estimator would give $(1/\gamma)^{O(\gamma^{-2})}\cdot\varepsilon_f^{-1}\cdot(\log n)^{O(1)}$ for the distance to monotonicity through Theorem~\ref{thm:distance-main}.
+
+% \paragraph{The dependence on $\gamma$.} Theorem~\ref{thm:loss-bias} needs accuracy of order $\gamma^2$ from the black box, because a failed box certifies only about a $\gamma$ fraction of its strip outside $L$ (Corollary~\ref{cor:robust}), and the additive error must be a fraction $\gamma$ of that. The dependence on $\gamma$ is therefore that of the black box at accuracy $\gamma^2$.
+
+% \paragraph{The exponent of $\log n$.} In Theorem~\ref{thm:distance-main} almost all of the $(\log n)^8$ comes from the black box; the descent of Section~\ref{sec:lossform} costs $O(\gamma^{-2}\log^4 n)$ per run.
+
+%==============================================================
+\appendix
+\section{The oracle}\label{app:oracle}
+
+\subsection{Implementation}\label{app:implementation}
+
+Fix boxes $B \subseteq U$. A query at a uniformly random index of $1(B)$ returns a uniformly random point of $\st(B,\mathbb{B})$; if its value lies in $2(U)$, it is a uniformly random point of $\st(B,U)$. Let
+\[
+  N = \Big\lceil \frac{2}{\sigma^2}\,\ln\!\big(4(n+1)^4 n^{10}\big) \Big\rceil, \qquad N' = \Big\lceil \frac{4}{\eta}\,\max\!\Big(N,\ \frac{48}{\sigma^2}\ln(8n^{10})\Big) \Big\rceil.
+\]
+
+For a box $C \subseteq \st(B,U)$, the estimate $s(C)$ is $\hat w(B)$ times the fraction of accepted queries in line~\ref{line:sample}, times the fraction of the sample in $C$. Grids are computed from the sample on request: for a precision $\alpha$ with $32\sigma \le \alpha^2 \le 1$, let $r = \lceil 2/\alpha\rceil$. For $0 < k < r$, the $k$-th column line lies just after the $\lceil kN/r\rceil$-th smallest index of the sample. A sample value is \emph{selected} if it is the $\lfloor \alpha^2 N/16\rfloor$-th, $2\lfloor \alpha^2 N/16\rfloor$-th, $3\lfloor \alpha^2 N/16\rfloor$-th, \dots smallest sample value and lies in $2(B)$ below the top of $B$. The row lines are the bottom and the top of $B$, together with a line just above every selected value.
+
+\begin{algorithm}[htb]
+  \caption{Oracle$(B,U)$, for boxes $B \subseteq U$.}\label{alg:oracle}
+  \begin{algorithmic}[1]
+    \If{$\hat w(B) \le \omega$}
+    \State Query every index of $1(B)$. \Return EXACT with the points of $\st(B,U)$.
+    \EndIf
+    \State Query $\lceil 2\eta^{-2}\ln(8n^{10})\rceil$ uniformly random indices of $1(B)$. \Comment{density test}
+    \If{fewer than an $\eta$ fraction of them have values in $2(U)$}
+    \State \Return SPARSE
+    \EndIf
+    \State \label{line:sample}Query $N'$ random indices of $1(B)$; a queried point is \emph{accepted} if its value is in $2(U)$.
+    \If{fewer than $N$ are accepted}
+    \State \Return SPARSE
+    \EndIf
+    \State The \emph{sample} is the first $N$ accepted points. \Return DENSE, with the estimates and grids defined above.
+  \end{algorithmic}
+\end{algorithm}
+
+\subsection{Proof of Proposition~\ref{prop:oracle}}\label{app:oracle-proof}
+
+\begin{lemma}\label{lem:oracle-events}
+  Fix boxes $B \subseteq U$ with $\hat w(B) > \omega$. Each of the following events fails with probability at most $n^{-10}/4$, $n^{-10}/4$ and $n^{-10}/2$, respectively.
+  \begin{itemize}
+    \item[(i)] The fraction measured in the density test is within $\eta/2$ of $\hat w(B,U)/\hat w(B)$.
+    \item[(ii)] If $\hat w(B,U) \ge (\eta/2)\cdot\hat w(B)$, then at least $N$ queries are accepted, and $\hat w(B)$ times the accepted fraction is within $(\sigma/4)\cdot\hat w(B,U)$ of $\hat w(B,U)$.
+    \item[(iii)] For every box $C$, the fraction of the sample in $C$ differs from $\hat s(C \cap \st(B,U))/\hat w(B,U)$ by at most $\sigma/2$.
+  \end{itemize}
+\end{lemma}
+
+\begin{proof}
+  (i) By Hoeffding's inequality, the failure probability is at most $2\exp\!\big(-2\cdot\lceil 2\eta^{-2}\ln(8n^{10})\rceil\cdot(\eta/2)^2\big) \le n^{-10}/4$.
+
+  (ii) The number of accepted queries is binomial with mean $N'\cdot\hat w(B,U)/\hat w(B)$, which by the choice of $N'$ is at least $2N$ and at least $96\sigma^{-2}\ln(8n^{10})$. By the multiplicative Chernoff bound, it deviates from its mean by more than a $\sigma/4$ fraction of the mean with probability at most $2e^{-\sigma^2\cdot\mathrm{mean}/48} \le n^{-10}/4$. Otherwise it is at least half the mean, hence at least $N$, and multiplying by $\hat w(B)/N'$ gives the second claim.
+
+  (iii) The accepted points are independent and uniform on $\st(B,U)$. Boxes cut at most $(n+1)^4$ different subsets out of the input points. Hoeffding's inequality and a union bound give a failure probability of at most $2(n+1)^4 e^{-N\sigma^2/2} \le n^{-10}/2$.
+\end{proof}
+
+\begin{proof}[Proof of Proposition~\ref{prop:oracle}]
+  An EXACT answer is always correct, so assume $\hat w(B) > \omega$ and that the events of Lemma~\ref{lem:oracle-events} hold. SPARSE is returned after the density test only if the measured fraction is below $\eta$, and then $\hat w(B,U)/\hat w(B) < 3\eta/2 < 2\eta$ by (i). If the measured fraction is at least $\eta$, then $\hat w(B,U) \ge (\eta/2)\cdot\hat w(B)$ by (i), so at least $N$ queries are accepted by (ii), and DENSE is returned with a true certificate.
+
+  (O1): $s(C)$ is the product of $\hat w(B)$ times the accepted fraction, within $(\sigma/4)\hat w(B,U)$ of $\hat w(B,U)$ by (ii), and the fraction of the sample in $C$, which lies in $[0,1]$ and is within $\sigma/2$ of $\hat s(C)/\hat w(B,U)$ by (iii). Hence $|s(C) - \hat s(C)| \le \sigma\cdot\hat w(B,U)$.
+
+  For (G1)--(G4) fix $\alpha$ with $32\sigma \le \alpha^2 \le 1$; note $r \le 3/\alpha$ and $1 \le \sigma\hat w(B,U) \le (\alpha^2/32)\hat w(B,U)$.
+
+  \emph{(G1).} By (iii), the true fraction of $\st(B,U)$ up to the $k$-th column line lies between $k/r - \sigma/2$ and $k/r + \sigma/2 + 1/\hat w(B,U)$. So column $k$ holds $\hat w(B,U)/r$ points up to an error of $\sigma\hat w(B,U) + 1 \le 2\sigma\hat w(B,U) \le (\alpha/4)\hat w(B,U)/r$, using $2\sigma \le \alpha^2/16$ and $r \le 3/\alpha$. In particular every column is nonempty, and $(1 + \alpha/4)/r \le \alpha$.
+
+  \emph{(G2).} An interval of values in $2(B)$ below the top of $B$ holding at least $(\alpha^2/8)\hat w(B,U)$ points of $\st(B,U)$ has sample fraction at least $\alpha^2/8 - \sigma \ge \alpha^2/16$ by (iii), so it contains a selected value. Between two consecutive row lines, the values other than the one just below the upper line contain no selected value, so they hold fewer than $(\alpha^2/8)\hat w(B,U)$ points, and $(\alpha^2/8)\hat w(B,U) + 1 \le (\alpha^2/4)\hat w(B,U)$.
+
+  \emph{(G3).} On each column line strictly inside $B$, place a corner at the lowest row line above the last point of $L$ to the left of that line, or at the bottom of $B$ if there is none; add the two corners of $B$. These corners rise weakly, so they define a gridchain. A point of $L$ in a column lies below the corner on its right line, and is missed only if it lies below the corner on its left line, hence in one row gap. By (G2), at most $(r-1)(\alpha^2/4)\hat w(B,U) < \alpha\hat w(B,U)$ points of $L$ are missed.
+
+  \emph{(G4).} $r \le 3/\alpha$. Since $\alpha^2 N/16 \ge 17$, at most $17/\alpha^2$ values are selected, so there are at most $20/\alpha^2$ row lines, and a column contains at most $(20/\alpha^2)(21/\alpha^2)/2 = 210\alpha^{-4}$ gridboxes.
+
+  \emph{Cost.} An EXACT call queries at most $\omega$ indices; any other call makes $\lceil 2\eta^{-2}\ln(8n^{10})\rceil + N' = O(\eta^{-2}\log n + \eta^{-1}\sigma^{-2}\log n)$ queries.
+\end{proof}
+
+\end{document}

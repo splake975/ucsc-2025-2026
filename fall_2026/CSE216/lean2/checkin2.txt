@@ -1,0 +1,3 @@
+Last time we met I had the lean proofs for the easier one sided monotonicity tester by Ergün, Kannan, Kumar, Rubinfeld and Viswanathan. This time I have the lean code for the core structural lemma of the two sided error estimator by Ailon, Chazelle, Comandur and Liu. The former proof translated almost one to one, with the addition of the fuel argument for termination. The latter was trickier. There was a ‘charging argument’ used in the two sided error paper that is translated into an argument using the rising sun lemma. 
+
+The formalization is basically complete in lean. I plan to mainly work on my paper and presentation in the following week. Unfortunately, I dont think I will be able to make much progress on the newer paper in time. 

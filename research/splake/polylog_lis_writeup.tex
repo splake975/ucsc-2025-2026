@@ -29,12 +29,13 @@
 \DeclareMathOperator{\LIS}{LIS}
 \DeclareMathOperator{\loss}{loss}
 \DeclareMathOperator{\Est}{Est}
-\DeclareMathOperator{\LEst}{LEst}
+\DeclareMathOperator{\REst}{REst}
 \DeclareMathOperator{\Terminal}{Terminal}
 \DeclareMathOperator{\st}{st}
 \DeclareMathOperator{\BL}{BL}
 \DeclareMathOperator{\TR}{TR}
 \DeclareMathOperator{\viol}{viol}
+\DeclareMathOperator{\leak}{leak}
 
 \title{LIS simplified}
 \author{Michael Saks, C Seshadhri, Ian Chi}
@@ -46,7 +47,7 @@
 \maketitle
 
 \begin{abstract}
-  Given query access to an array $f$ of length $n$ and $\varepsilon \in (0,1]$, we estimate the length of the longest increasing subsequence of $f$ within $\varepsilon n$, with probability at least $1 - 1/n$, in time $(\varepsilon^{-1}\log n)^{O(1/\varepsilon)}$. With a two-phase descent, the same estimate uses $(1/\varepsilon)^{O(1/\varepsilon^2)}\cdot(\log n)^{8}$ queries and $(1/\varepsilon)^{O(1/\varepsilon^2)}\cdot(\log n)^{8}\log\log n$ time. A short black-box reduction turns any such additive estimate into an estimate of the distance to monotonicity $\varepsilon_f$ within a factor $1+\gamma$, with no additive error; the black box is called with an accuracy depending only on $\gamma$, so $\varepsilon_f$ enters the cost only as $\varepsilon_f^{-6}$. The algorithm and its analysis are a simplification of [TODO: cite the original paper].
+  Given query access to an array $f$ of length $n$ and $\varepsilon \in (0,1]$, we estimate the length of the longest increasing subsequence of $f$ within $\varepsilon n$, with probability at least $1 - 1/n$, in time $(\varepsilon^{-1}\log n)^{O(1/\varepsilon)}$. With a two-phase descent, the same estimate uses $(1/\varepsilon)^{O(1/\varepsilon^2)}\cdot(\log n)^{8}$ queries and $(1/\varepsilon)^{O(1/\varepsilon^2)}\cdot(\log n)^{8}\log\log n$ time. Running either additive estimator as a black box inside a search over the scale of the distance to monotonicity $\varepsilon_f$ estimates $\varepsilon_f$ within a factor $1+\gamma$, with no additive error. The algorithm and its analysis are a simplification of [TODO: cite the original paper].
 \end{abstract}
 
 %==============================================================
@@ -54,7 +55,7 @@
 
 The input is an array $f$ of length $n$, read by queries; a query at index $i$ returns $f(i)$. $\LIS(f)$ is the length of a longest increasing subsequence of $f$, and $\varepsilon_f = (n - \LIS(f))/n$, the \emph{distance to monotonicity}, is the fraction of entries that must be changed to make $f$ sorted. We give sublinear-time estimates of both.
 
-\paragraph{Relation to Saks and Seshadhri.} [TODO: citation and further related work.] Saks and Seshadhri estimate $\LIS(f)$ within $\delta n$ in time $(1/\delta)^{O(1/\delta)}(\log n)^c$ for an absolute constant $c$, and estimate $\varepsilon_f$ within a factor $1+\tau$ in time $(1/(\varepsilon_f\tau))^{O(1/\tau)}(\log n)^c$. This paper simplifies their algorithm and analysis. Our additive bounds are weaker: the first has $\log n$ in the base of the exponential, and the second has exponent $O(1/\varepsilon^2)$ instead of $O(1/\varepsilon)$. For the distance to monotonicity, writing $\gamma$ for their $\tau$, their bound is $(1/\gamma)^{O(1/\gamma)}\cdot(1/\varepsilon_f)^{O(1/\gamma)}\cdot(\log n)^c$, in which the degree of the polynomial in $1/\varepsilon_f$ grows with $1/\gamma$. Ours is $(1/\gamma)^{O(\gamma^{-4})}\cdot\varepsilon_f^{-6}\cdot(\log n)^8$: the degree in $1/\varepsilon_f$ is an absolute constant, but the dependence on $\gamma$ is worse. Neither bound dominates the other.
+\paragraph{Relation to Saks and Seshadhri.} [TODO: citation and further related work.] Saks and Seshadhri estimate $\LIS(f)$ within $\delta n$ in time $(1/\delta)^{O(1/\delta)}(\log n)^c$ for an absolute constant $c$, and estimate $\varepsilon_f$ within a factor $1+\tau$ in time $(1/(\varepsilon_f\tau))^{O(1/\tau)}(\log n)^c$. This paper simplifies their algorithm and analysis. Our additive bounds are weaker: the first has $\log n$ in the base of the exponential, and the second has exponent $O(1/\varepsilon^2)$ instead of $O(1/\varepsilon)$. For the distance to monotonicity, writing $\gamma$ for their $\tau$, their bound is $(1/\gamma)^{O(1/\gamma)}\cdot(1/\varepsilon_f)^{O(1/\gamma)}\cdot(\log n)^c$, in which the degree of the polynomial in $1/\varepsilon_f$ grows with $1/\gamma$. Ours runs an additive estimator with accuracy of order $\gamma\varepsilon_f$, so $\varepsilon_f$ also enters the exponent: $(1/(\gamma\varepsilon_f))^{O((\gamma\varepsilon_f)^{-2})}\cdot(\log n)^8$. Appendix~\ref{app:reduction} keeps $\varepsilon_f$ out of the exponent, at the price of a worse dependence on $\gamma$.
 
 \subsection{Results}\label{sec:results}
 
@@ -62,36 +63,35 @@ All estimates below are correct with probability at least $1 - 1/n$. An estimate
 \begin{itemize}
   \item \emph{Additive estimate of $\LIS(f)$} (Theorem~\ref{thm:main}). For $\varepsilon \in (0,1]$, an estimate within $\varepsilon n$ of $\LIS(f)$, in time $(\varepsilon^{-1}\log n)^{O(1/\varepsilon)}$.
   \item \emph{Two-phase descent} (Theorem~\ref{thm:twostage-main}). The same estimate with the exponent of $\log n$ an absolute constant: $(1/\varepsilon)^{O(1/\varepsilon^2)}\cdot(\log n)^8$ queries and one more factor $\log\log n$ in the running time, which comes from sorting the samples drawn by the oracle, not from additional queries.
-  \item \emph{Loss-form estimate of $\LIS(f)$} (Theorem~\ref{thm:loss-main}). From any additive estimator, called once per run with accuracy $\gamma^2/128$: an estimate $X$ with $|X - \LIS(f)| \le \gamma(n - \LIS(f)) + \varepsilon n$. The error is a fraction $\gamma$ of the number of points outside a longest increasing subsequence, plus an additive term whose cost is polynomial in $1/\varepsilon$.
-  \item \emph{Multiplicative estimate of the distance to monotonicity} (Theorem~\ref{thm:distance}). For $\gamma \in (0,1]$, an estimate $\varepsilon_{\mathrm{est}}$ with $\varepsilon_{\mathrm{est}} \le \varepsilon_f \le (1+\gamma)\varepsilon_{\mathrm{est}}$, with no additive error. With the estimator of the two-phase descent as the black box it uses $(1/\gamma)^{O(\gamma^{-4})}\cdot\varepsilon_f^{-6}\cdot(\log n)^8$ queries, and with the estimator of Theorem~\ref{thm:main} it uses $(\gamma^{-1}\log n)^{O(\gamma^{-2})}\cdot\varepsilon_f^{-6}$ queries. The cost adapts to the input: it is smaller the farther $f$ is from sorted.
+  \item \emph{Multiplicative estimate of the distance to monotonicity} (Theorem~\ref{thm:distance} and Corollary~\ref{cor:distance-instances}). Let $A$ be any additive estimator: given an array $g$ of length $N$, it estimates $\LIS(g)$ within $\varepsilon' N$ in expectation. Guessing the scale of $\varepsilon_f$ in rounds and running $A$ with accuracy a small fraction of the guess gives $\varepsilon_{\mathrm{est}}$ with $\varepsilon_{\mathrm{est}} \le \varepsilon_f \le (1+\gamma)\varepsilon_{\mathrm{est}}$, with no additive error. With the estimator of Theorem~\ref{thm:main} as $A$ this uses $((\gamma\varepsilon_f)^{-1}\log n)^{O(1/(\gamma\varepsilon_f))}$ queries, and with that of Theorem~\ref{thm:twostage-main} it uses $(1/(\gamma\varepsilon_f))^{O((\gamma\varepsilon_f)^{-2})}\cdot(\log n)^8$ queries.
 \end{itemize}
 
 \subsection{Technical overview}\label{sec:technical-overview}
 
 \paragraph{Points, boxes and estimators.} We view $f$ as the set of points $(i, f(i))$ in the plane, with the \emph{index} $i$ as first coordinate and the \emph{value} $f(i)$ as second. Two points \emph{violate} each other if one lies strictly to the left of and strictly above the other, and an increasing sequence is a set of points no two of which violate each other. The algorithm works with axis-parallel rectangles, called \emph{boxes}. For boxes $B$ inside $U$, the \emph{strip} of $B$ in $U$ consists of the points of $U$ whose index lies in the index range of $B$, and the \emph{width} of $B$ in $U$ is the number of points in this strip. An \emph{estimator} maps a box $C$ to a number in $[0,1]$; multiplied by the number of points of $C$, it should approximate the length of a longest increasing sequence in $C$.
 
-\paragraph{Boosting.} We build estimators $\Est_0, \Est_1, \dots, \Est_K$, starting from the trivial estimator $\Est_0 = 0$. Each level calls the previous one, the \emph{weaker estimator}. The error of an estimator has two parts: the \emph{primary error}, a fraction $\tau$ of the number of points of the box, and a small \emph{slack}. The trivial estimator has $\tau = 1$. Each level replaces $\tau$ by at most $\tau(1 - \tau/32)$ and adds a little slack, so $\tau$ falls like $32/t$, and $K = O(1/\varepsilon)$ levels bring it below $\varepsilon/4$ (Section~\ref{sec:iterate}). One call at level $t$ makes about $R$ calls at level $t-1$, so the cost is about $R^K$, and everything depends on making $R$ small.
+\paragraph{Boosting.} We build estimators $\Est_0, \Est_1, \dots, \Est_K$, starting from the trivial estimator $\Est_0 = 0$. Each level calls the previous one, the \emph{weaker estimator}. The error of an estimator has two parts: the \emph{primary error}, a fraction $\tau$ of the number of points of the box, and a small \emph{slack}. The trivial estimator has $\tau = 1$. Each level replaces $\tau$ by at most $\tau(1 - 3\tau/64)$ and adds a little slack, so $\tau$ falls like $64/(3t)$, and $K = O(1/\varepsilon)$ levels bring it below $\varepsilon/4$ (Section~\ref{sec:iterate}). One call at level $t$ makes about $R$ calls at level $t-1$, so the cost is about $R^K$, and everything depends on making $R$ small.
 
-\paragraph{The descent and splitters.} A call $\Est_t(U)$ starts with a randomized descent from $U$ to a smaller box. At a box $B$, the oracle provides a \emph{grid} of $B$ of precision $\alpha$: about $1/\alpha$ columns holding equal numbers of points of the strip, and rows fine enough that every increasing sequence follows some chain of grid cells, one per column, up to $\alpha$ times the width. A gridpoint $x$ is a \emph{splitter} if it is \emph{balanced}, with at least a $\mu$ fraction of the strip on each side, and \emph{safe}: for every run of consecutive columns starting or ending at $x$, at most a $\mu$ fraction of the points in their strip violate $x$. The parameter $\mu$ is the \emph{safety fraction}. If $B$ has a splitter $x$, the descent moves to the box below-left of $x$ or the box above-right of $x$, with probability proportional to their widths. Forcing a longest increasing sequence through $x$ loses only the points that violate $x$, and safety caps these at a $\mu$ fraction of the strip they lie in. The descent is a single root-to-leaf path in the tree of boxes obtained by splitting at splitters, and the randomized choice makes it sample a leaf with probability proportional to its width. So the expected output, multiplied by the width, equals the sum of the corresponding quantities over all leaves, the \emph{terminal boxes} (Lemma~\ref{lem:descent}), although only one path is visited. Each step removes a $\mu/2$ fraction of the width, so a path has $O(\mu^{-1}\log n)$ steps.
+\paragraph{The descent and splitters.} A call $\Est_t(U)$ starts with a randomized descent from $U$ to a smaller box. At a box $B$, the oracle provides a \emph{grid} of $B$ of precision $\alpha$: about $1/\alpha$ columns holding equal numbers of points of the strip, and rows fine enough that every increasing sequence follows some chain of grid cells, one per column, up to $\alpha$ times the width. A gridpoint $x$ is a \emph{splitter} if it is \emph{balanced}, with at least a $\mu$ fraction of the strip on each side, and \emph{safe}: for every run of consecutive columns starting or ending at $x$, at most a $\mu$ fraction of the points in their strip violate $x$. The parameter $\mu$ is the \emph{safety fraction}. If $B$ has a splitter $x$, the descent moves to the box below-left of $x$ or the box above-right of $x$, with probability proportional to their widths. Forcing a longest increasing sequence through $x$ loses only the points that violate $x$, and safety caps these at a $\mu$ fraction of the strip they lie in. The descent is a single root-to-leaf path in the tree of boxes obtained by splitting at splitters, and the randomized choice makes it sample a leaf with probability proportional to its width. So the expected output, multiplied by the width, equals the sum of the corresponding quantities over all leaves, the \emph{terminal boxes} (Lemma~\ref{lem:walk}), although only one path is visited. Each step removes a $\mu/2$ fraction of the width, so a path has $O(\mu^{-1}\log n)$ steps.
 
 \paragraph{Terminal boxes and the dichotomy.} When $B$ has no splitter, the descent stops and runs $\Terminal$: it runs the weaker estimator on every grid cell and finds, by dynamic programming, the chain of grid cells with the largest total estimate. The key structural fact is the dichotomy lemma (Lemma~\ref{lem:dichotomy}): if $B$ has no splitter, then every chain of grid cells through $B$ misses at least about a $\mu/2$ fraction of the strip. On every column line away from the sides, the corner of the chain is balanced, hence unsafe. Its unsafety is certified by a run of columns in which more than a $\mu$ fraction of the points violate the corner, and these points lie outside the chain. Greedily chosen certificates are disjoint and cover at least every other column.
 
-\paragraph{Why the primary error shrinks.} Fix a longest increasing sequence $L$ of $U$, a terminal box $B$, and the chain of grid cells that follows $L$ through $B$. A point of the strip of $B$ inside this chain is charged $\tau$, since there $\Terminal$ relies on the weaker estimator. A point outside the chain is charged only $\mu$, because the only error there is missing the points of $L$ outside $B$; those violate a corner of $B$, which is a splitter found earlier, and safety caps them. The dichotomy puts about a $\mu/2$ fraction of the strip outside the chain, so the average charge per point is about $\tau - (\tau - \mu)\mu/2$. A larger $\mu$ saves more per box but loses more at each splitter, and $\mu = \tau/4$ gives at most $\tau(1 - \tau/32)$ (Theorem~\ref{thm:onelevel}).
+\paragraph{Why the primary error shrinks.} Fix a longest increasing sequence $L$ of $U$, a terminal box $B$, and the chain of grid cells that follows $L$ through $B$. A point of the strip of $B$ inside this chain is charged $\tau$, since there $\Terminal$ relies on the weaker estimator. A point outside the chain is charged only $\mu$, because the only error there is missing the points of $L$ outside $B$; those violate a corner of $B$, which is a splitter found earlier, and safety caps them. The dichotomy puts about a $\mu/2$ fraction of the strip outside the chain, so the average charge per point is about $\tau - (\tau - \mu)\mu/2$. A larger $\mu$ saves more per box but loses more at each splitter, and $\mu = \tau/4$ gives at most $\tau(1 - 3\tau/64)$ (Theorem~\ref{thm:onelevel}).
 
 \paragraph{Where $\log n$ enters.} Safety is tested only on whole runs of columns and on estimated counts, so each splitter \emph{leaks} up to $2\alpha$ times the width of the box in which it was found (Lemma~\ref{lem:splitters}). Splitters found at the same depth of the descent lie in disjoint boxes, so the leaks add up to $O(\alpha\mu^{-1}\log n)$ times the number of points, which forces $\alpha \approx \varepsilon^3/\log n$. The same $\alpha$ sets the size of $\Terminal$'s grid, so $R = (\varepsilon^{-1}\log n)^{O(1)}$, and the running time is $(\varepsilon^{-1}\log n)^{O(1/\varepsilon)}$. The oracle's own cost is paid once per descent, not once per level, so it contributes only a single polylogarithmic factor.
 
 \paragraph{The two-phase descent.} To remove $\log n$ from the exponent we separate the two roles of $\alpha$ (Section~\ref{sec:twostage}). The descent searches with a fine precision $\alpha_{\mathrm{fine}} \approx \varepsilon^{O(1)}/\log n$ until a search first fails, at the \emph{phase incrementing box} $A$. Inside $A$ it continues with a coarse precision $\alpha_{\mathrm{coarse}} \approx \varepsilon^{O(1)}/\log(1/\alpha_{\mathrm{fine}})$, until a box is narrower than about $\alpha_{\mathrm{fine}}^2/\alpha_{\mathrm{coarse}}$ times the width of $A$ (a \emph{run-out box}) or a coarse search fails (a \emph{coarse box}). This part of the descent has depth $O(\mu^{-1}\log(1/\alpha_{\mathrm{fine}}))$, so its leaks involve only $\log(1/\alpha_{\mathrm{fine}}) = O(\log\log n + \log(1/\varepsilon))$. $\Terminal$ always uses the coarse grid, so $R = (\varepsilon^{-1}\log\log n)^{O(1)}$, and $(\log\log n)^{O(K)} \le \log n + (1/\varepsilon)^{O(K)}$ (Lemma~\ref{lem:loglog}). The difficulty is that a run-out box had no failed search of its own, so the dichotomy says nothing about it. We use the failed fine search of $A$ instead: the coarse cells of run-out boxes are small compared with $A$, and any chain of small boxes through $A$ can be rounded to a chain of fine cells, so it misses about a $\mu/2$ fraction of $A$ (Corollary~\ref{cor:small-rounding}). That missing fraction may lie entirely inside the coarse boxes, so it cannot simply be added to their own savings. Balancing the two gives a saving of order $\mu^2$ per level (Lemma~\ref{lem:twostage-savings}), so the primary error falls by $1 - \Theta(\tau^2)$ per level and $\Theta(1/\varepsilon^2)$ levels are needed.
 
-\paragraph{From additive to multiplicative.} For the distance to monotonicity the error must be a fraction of $n - \LIS(f)$ rather than of $n$ (Section~\ref{sec:loss}). We run one descent on the whole input with safety fraction $\mu = \gamma/4$, and at the box where it stops we call an additive estimator once, instead of $\Terminal$. The point is that the additive error is proportional to the width of the box it is run on, not to $n$, and that the descent stops only at boxes that are \emph{locally} far from sorted: by the dichotomy and the safety of the corners, a box with no splitter has about a $3\gamma/64$ fraction of its strip outside $L$, even if $f$ as a whole is nearly sorted. So an additive error of order $\gamma^2$ times the width of the box is already a fraction of order $\gamma$ of the points of its strip outside $L$, and these add up to $n - \LIS(f)$. The additive term $\varepsilon n$ comes only from the leaks of this one descent, whose cost is polynomial in $1/\varepsilon$ and is not raised to the power $K$. Since $\varepsilon_f$ is unknown, we guess its scale in rounds, halving it each time, and stop once the estimate is clearly larger than the guess (Theorem~\ref{thm:distance}).
+\paragraph{From additive to multiplicative.} For the distance to monotonicity the error must be a fraction of $\varepsilon_f$ rather than an additive $\varepsilon$ (Section~\ref{sec:loss}). An additive estimate of $\LIS(f)$ with error $\varepsilon n$ estimates $\varepsilon_f$ within $\varepsilon$, which is a factor $1+\gamma$ only when $\varepsilon \le \gamma\varepsilon_f$, and $\varepsilon_f$ is unknown. So we guess its scale in rounds, halving the guess each time, run the additive estimator as a black box with error a small fraction of the guess, and stop once the estimate is clearly larger than the guess (Theorem~\ref{thm:distance}); this search is similar to the corresponding step of [TODO: cite the original paper]. The black box is asked for accuracy of order $\gamma\varepsilon_f$, so $\varepsilon_f$ enters the exponent of the running time. Appendix~\ref{app:reduction} keeps it out: one descent with safety fraction $\gamma/4$ stops only at boxes that are locally far from sorted, and on such a box an additive estimate with accuracy of order $\gamma^2$ is already within a fraction $\gamma$ of its local loss.
 
 \subsection{Organization}
 
-Section~\ref{sec:prelim} fixes notation and Section~\ref{sec:oracle} states the oracle, which is implemented in Appendix~\ref{app:oracle}. Section~\ref{sec:splitters} proves the dichotomy lemma, Section~\ref{sec:algorithm} gives the algorithm, Section~\ref{sec:analysis} analyzes one level and Section~\ref{sec:iterate} iterates the levels. Section~\ref{sec:twostage} gives the two-phase descent, Section~\ref{sec:loss} the reduction from additive to multiplicative estimates, and Section~\ref{sec:conclusion} concludes.
+Section~\ref{sec:prelim} fixes notation and Section~\ref{sec:oracle} states the oracle, which is implemented in Appendix~\ref{app:oracle}. Section~\ref{sec:splitters} proves the dichotomy lemma, Section~\ref{sec:algorithm} gives the algorithm, Section~\ref{sec:analysis} analyzes one level and Section~\ref{sec:iterate} iterates the levels. Section~\ref{sec:twostage} gives the two-phase descent, Section~\ref{sec:loss} the multiplicative estimate of the distance to monotonicity, and Section~\ref{sec:conclusion} concludes. Appendix~\ref{app:reduction} gives a second multiplicative estimate, which keeps $\varepsilon_f$ out of the exponent.
 
 %==============================================================
 \section{Preliminaries}\label{sec:prelim}
 
-\paragraph{Input.} The input is an array $f$ on the indices $1,\dots,n$ with integer values; a query at index $i$ returns $f(i)$. We view $f$ as the set of $n$ \emph{input points} $(i, f(i))$ in the plane. Coordinate 1 of a point is its \emph{index} and coordinate 2 its \emph{value}. Without loss of generality the values are distinct: replacing $f(i)$ by $(n+1)\cdot f(i) + i$ makes them distinct, and the increasing sequences of the new array are exactly the nondecreasing sequences of $f$. Two points \emph{violate} each other if one lies strictly to the left of and strictly above the other. An \emph{increasing sequence} is a set of input points no two of which violate each other. Logarithms are to base 2, and $\ln$ is the natural logarithm.
+\paragraph{Input.} The input is an array $f$ on the indices $1,\dots,n$ with integer values; a query at index $i$ returns $f(i)$. We view $f$ as the set of $n$ \emph{input points} $(i, f(i))$ in the plane. Coordinate 1 of a point is its \emph{index} and coordinate 2 its \emph{value}. Without loss of generality the values are distinct: replacing $f(i)$ by $(n+1)\cdot f(i) + i$ makes them distinct, and the increasing sequences of the new array are exactly the nondecreasing sequences of $f$. Two points \emph{violate} each other if one lies strictly to the left of and strictly above the other. An \emph{increasing sequence} is a set of input points no two of which violate each other. Logarithms are to base 2, and $\ln$ is the natural logarithm. We do not optimize constants; where a small absolute constant appears, we state a value that suffices.
 
 \paragraph{Boxes.} A \emph{box} is an axis-parallel rectangle, possibly of zero width or height, whose sides lie at half-integer coordinates; thus no input point lies on the boundary of a box. For a box $B$, $1(B)$ denotes its set of indices (an interval) and $2(B)$ its interval of values. We fix a bounding box $\mathbb{B}$ that contains all input points. For a point $x$ of $B$, possibly on its boundary, $\BL(B,x)$ is the box spanned by the bottom-left corner of $B$ and $x$, and $\TR(B,x)$ is the box spanned by $x$ and the top-right corner of $B$. For a set $Y$ of points, $\LIS(Y)$ is the largest size of an increasing sequence contained in $Y$.
 
@@ -158,7 +158,7 @@ Throughout this section $B \subseteq U$ are boxes with a DENSE answer. Three par
 
 Both conditions use only the estimates of (O1), so the algorithm can test them. The next two lemmas state what they imply for true counts.
 
-\begin{lemma}[What a splitter guarantees]\label{lem:splitters}
+\begin{lemma}[Splitter guarantees]\label{lem:splitters}
   Let $x$ be a $\mu$-splitter of $G_\alpha(B,U)$. For every index interval $I \subseteq 1(B)$ adjacent to $x$, $\viol(x,I) \le \mu\cdot\hat w(I,U) + 2\alpha\cdot\hat w(B,U)$. Moreover, at least $(\mu/2)\cdot\hat w(B,U)$ points of $\st(B,U)$ lie strictly on each side of $x$.
 \end{lemma}
 
@@ -243,10 +243,11 @@ This section analyzes one call $\Est_t(U) = \Est_t(U,U)$ for a fixed level $t \g
 \end{equation}
 Expectations are over all random bits, including those of the oracle. $\Est_0 = 0$ satisfies \eqref{eq:5.1} with $\tau = 1$ and $\beta = 0$. The primary error is what boosting shrinks; the slack collects everything else. We assume $32\delta \le \alpha^2$, $\alpha \le 1/4$, $\delta \le \mu/4$ and $\mu \le 1/4$.
 
-\begin{theorem}[One level]\label{thm:onelevel}
+\begin{theorem}[]\label{thm:onelevel}
+  % \begin{theorem}[One level]\label{thm:onelevel}
   Assume \eqref{eq:5.1}, and let $\mu = \tau/4$. Then for every box $U$,
   \[
-    \mathbb{E}[\Est_t(U)]\,\hat s(U) \;\ge\; \LIS(U) - \tau\big(1-\tfrac{\tau}{32}\big)\hat s(U) - \big(\beta + 2\eta + 17\,\alpha\mu^{-1}\log n\big)\,\hat w(U),
+    \mathbb{E}[\Est_t(U)]\,\hat s(U) \;\ge\; \LIS(U) - \tau\big(1-\tfrac{3\tau}{64}\big)\hat s(U) - \big(\beta + 2\eta + 17\,\alpha\mu^{-1}\log n\big)\,\hat w(U),
   \]
   \[
     \mathbb{E}[\Est_t(U)]\,\hat s(U) \;\le\; \LIS(U) + \big(\beta + 3\,\alpha\mu^{-1}\log n\big)\,\hat w(U).
@@ -275,11 +276,11 @@ Until the end of Section~\ref{sec:proof-onelevel} the answers are fixed and corr
   (a) and (b) follow by induction, since splitting $B$ at $x$ replaces it by the chain $\BL(B,x), \TR(B,x)$. (c) By Lemma~\ref{lem:splitters}, each child of a split node $H$ has width at most $(1 - \mu/2)\cdot\hat w(H,U)$. Along a path the width is at most $n$ at the first split node and at least $1/\delta \ge 1$ at the last, so a path has at most $1 + 2\mu^{-1}\ln n \le 3\mu^{-1}\log n$ split nodes.
 \end{proof}
 
-\subsection{The descent}\label{sec:descent}
+\subsection{The descent}\label{sec:walk}
 
 In the rest of this section, sums over $B$ range over the terminal boxes, and $\mathbb{E}[\Est_t(B,U)]$ is the expected output of the call reached at $B$.
 
-\begin{lemma}[Sampling a terminal box]\label{lem:descent}
+\begin{lemma}[Sampling a terminal box]\label{lem:walk}
   \[
     \Big|\,\mathbb{E}[\Est_t(U)]\,\hat s(U) - \sum_B \hat w(B,U)\,\mathbb{E}[\Est_t(B,U)]\,\Big| \;\le\; 3\delta D\,\hat s(U).
   \]
@@ -316,13 +317,13 @@ In the rest of this section, sums over $B$ range over the terminal boxes, and $\
   By Hoeffding's inequality, $\Pr[|\xi_G - \mathbb{E}[\xi_G]| > \alpha/2] \le 2e^{-\kappa\alpha^2/2}$, and a column has at most $210\alpha^{-4}$ gridboxes by (G4), so by the choice of $\kappa$ the expected maximum deviation in a column is at most $\alpha/2 + 420\alpha^{-4}e^{-\kappa\alpha^2/2} \le \alpha$. The column coefficients sum to at most $1.1\hat w(B,U)$, so after dividing by $w(B,U) \ge (1-\delta)\hat w(B,U)$ the second term contributes at most $1.2\alpha\hat w(B,U)$. In the first term, replacing $\hat w(B,U)s(G)/w(B,U)$ by $\hat s(G)$ costs at most $2\delta\hat s(B) + 2r\delta\hat w(B,U) \le 0.25\alpha\hat w(B,U)$. Finally, the upper bound of \eqref{eq:5.1} on each gridbox, with \eqref{eq:chain-sums} for the chain $\mathcal{G}$ spanning $B$, bounds $\sum_{G\in\mathcal{G}}\mathbb{E}[\Est_{t-1}(G)]\hat s(G)$ by $\LIS(B) + \beta\hat w(B)$.
 \end{proof}
 
-Neither part uses a union bound over all gridboxes, so $\kappa$ does not depend on $n$.
+Neither part uses a union bound over all gridboxes, so $\kappa$ does not depend on $n$. Part (a) does not use \eqref{eq:5.1}, and part (b) uses only its upper bound.
 
 \subsection{Terminal boxes}\label{sec:terminal-boxes}
 
 Fix an LIS $L$ of $U$, and a terminal box $B$ with bottom-left corner $x$ and top-right corner $y$. By Proposition~\ref{prop:tree}(a), $x$ is a splitter or the bottom-left corner of $U$, and likewise for $y$. The points of $L \cap \st(B,U)$ below $B$ violate $x$; let $S_x$ be the set of indices from the column line of $x$ up to the index of the last of these points. The points of $L \cap \st(B,U)$ above $B$ violate $y$; let $S_y$ be the set of indices from the first of these points up to the column line of $y$. $S_x$ and $S_y$ are disjoint, and need not be grid intervals.
 
-\begin{lemma}[Error at one terminal box]\label{lem:general}
+\begin{lemma}[Terminal box error]\label{lem:general}
   Let $B$ be a terminal box with corners $x$ and $y$, and assume $\mu \le \min(\tau, 1/2)$.
   \begin{itemize}
     \item[(a)] If $B$ is SPARSE, then $|L \cap \st(B,U)| < 2\eta\cdot\hat w(B)$.
@@ -358,60 +359,71 @@ Fix an LIS $L$ of $U$, and a terminal box $B$ with bottom-left corner $x$ and to
   Add $\mu$ times this to the bound on $|L \cap B|$ and to \eqref{eq:5_SxSy}. The result has primary error $\mu\hat w(B,U) + (\tau - \mu)\hat s(\text{occupied}) \le \mu\hat w(B,U) + (\tau - \mu)\hat s(\mathcal{G}_B)$, since $\tau \ge \mu$, and grid term $(2 + 2\mu)\alpha\hat w(B,U) \le 3\alpha\hat w(B,U)$.
 \end{proof}
 
-\subsection{Proof of Theorem~\ref{thm:onelevel}}\label{sec:proof-onelevel}
+\subsection{Adding up, and the proof of Theorem~\ref{thm:onelevel}}\label{sec:proof-onelevel}
 
-\begin{proof}[Proof of Theorem~\ref{thm:onelevel}]
-  \emph{One terminal box.} We claim that every terminal box $B$ with corners $x$ and $y$ satisfies
-  \begin{multline}\label{eq:thm5.1_claim}
-    |L\cap\st(B,U)| \le \hat w(B,U)\,\mathbb{E}[\Est_t(B,U)] + \tau\big(1-\tfrac{\tau}{32}\big)\hat w(B,U)\\
-    + 2\alpha\big(h(x)+h(y)\big) + (\beta+2\eta)\,\hat w(B) + 4.5\,\alpha\,\hat w(B,U).
-  \end{multline}
-  For a DENSE box, Lemma~\ref{lem:dichotomy} gives $\hat s(\mathcal{G}_B) \le (1 - \mu/2 + \mu^2 + 2\alpha)\hat w(B,U)$, so the primary error of Lemma~\ref{lem:general}(c) is at most
-  \[
-    \Big(\tau - (\tau-\mu)\,\mu\big(\tfrac12 - \mu\big)\Big)\hat w(B,U) + 2\alpha(\tau-\mu)\,\hat w(B,U).
-  \]
-  With $\mu = \tau/4$ and $\tau \le 1$, $(\tau - \mu)\mu(1/2 - \mu) = (3\tau^2/16)(1/2 - \tau/4) \ge 3\tau^2/64 \ge \tau^2/32$, so the first part is at most $\tau(1 - \tau/32)$; the second is at most $1.5\alpha\hat w(B,U)$. For an EXACT box, $\mu = \tau/4 \le \tau(1 - \tau/32)$ in Lemma~\ref{lem:general}(b), and a SPARSE box satisfies \eqref{eq:thm5.1_claim} by Lemma~\ref{lem:general}(a).
+For a terminal box $B$, let $P_B$ be the \emph{primary-error term} of Lemma~\ref{lem:general}: $P_B = 0$ if $B$ is SPARSE, $P_B = \mu\,\hat w(B,U)$ if $B$ is EXACT, and $P_B = \mu\,\hat w(B,U) + (\tau-\mu)\,\hat s(\mathcal{G}_B)$ if $B$ is DENSE. So a point of the strip of a DENSE box costs $\tau$ if it lies in the gridchain $\mathcal{G}_B$ that follows $L$, and only $\mu$ otherwise. The first lemma below adds up Lemma~\ref{lem:general} over the terminal boxes and puts everything except the primary error into the slack. The second is the only place where the absence of splitters is used. The two-phase descent of Section~\ref{sec:twostage} reuses both.
 
-  \emph{Adding up.} The strips of the terminal boxes partition $U$, so $\LIS(U) = \sum_B |L \cap \st(B,U)|$. Sum \eqref{eq:thm5.1_claim}, using \eqref{eq:chain-sums}. Each splitter is a corner of exactly two terminal boxes, so by Proposition~\ref{prop:tree}(b), grouping split nodes by depth,
+\begin{lemma}[]\label{lem:adding-up}
+  \begin{align*}
+    \LIS(U) &\le \mathbb{E}[\Est_t(U)]\,\hat s(U) + \sum_B P_B + (\beta+2\eta)\,\hat w(U) + \big(4\alpha D + 3\delta D + 3\alpha + \delta\big)\hat s(U),\\
+    \mathbb{E}[\Est_t(U)]\,\hat s(U) &\le \LIS(U) + \beta\,\hat w(U) + (2\alpha + 3\delta D + \delta)\,\hat s(U).
+  \end{align*}
+\end{lemma}
+
+\begin{proof}
+  \emph{Lower bound.} The strips of the terminal boxes partition $U$, so $\LIS(U) = \sum_B |L \cap \st(B,U)|$. Sum the bounds of Lemma~\ref{lem:general}; a SPARSE box contributes at most $2\eta\,\hat w(B)$. The global widths $\hat w(B)$ add up to $\hat w(U)$ and the widths $\hat w(B,U)$ to $\hat s(U)$, by \eqref{eq:chain-sums}. Each splitter is a corner of exactly two terminal boxes, so by Proposition~\ref{prop:tree}(b), grouping split nodes by depth,
   \begin{equation}\label{eq:thm5.1_t_bound}
     \sum_B\ \sum_{x\text{ corner of }B} h(x) \;=\; 2\sum_{H\text{ split node}}\hat w(H,U) \;\le\; 2D\,\hat s(U).
   \end{equation}
-  With Lemma~\ref{lem:descent} for the sum of outputs,
-  \begin{equation}\label{eq:5.6}
-    \LIS(U) \le \mathbb{E}[\Est_t(U)]\,\hat s(U) + \tau\big(1-\tfrac{\tau}{32}\big)\hat s(U) + (\beta+2\eta)\,\hat w(U) + \big(4\alpha D + 3\delta D + 4.5\,\alpha\big)\hat s(U).
-  \end{equation}
+  Lemma~\ref{lem:walk} bounds the sum of the outputs $\hat w(B,U)\,\mathbb{E}[\Est_t(B,U)]$ by $\mathbb{E}[\Est_t(U)]\,\hat s(U) + 3\delta D\,\hat s(U)$.
 
-  \emph{Upper bound.} By Lemma~\ref{lem:descent}, the sum over terminal boxes, which is $\LIS(B)$ for EXACT, $0$ for SPARSE and at most $\LIS(B) + \beta\hat w(B) + 2\alpha\hat w(B,U)$ for DENSE boxes (Lemma~\ref{lem:terminal}(b)), and \eqref{eq:chain-sums},
-  \begin{equation}\label{eq:thm5.1_upper}
-    \mathbb{E}[\Est_t(U)]\,\hat s(U) \;\le\; \LIS(U) + \beta\,\hat w(U) + (2\alpha + 3\delta D)\,\hat s(U).
-  \end{equation}
+  \emph{Upper bound.} By Lemma~\ref{lem:walk}, $\mathbb{E}[\Est_t(U)]\,\hat s(U)$ is at most $3\delta D\,\hat s(U)$ plus the sum over the terminal boxes of $\hat w(B,U)\,\mathbb{E}[\Est_t(B,U)]$. This is $\LIS(B)$ for an EXACT box, $0$ for a SPARSE box, and at most $\LIS(B) + \beta\hat w(B) + 2\alpha\hat w(B,U)$ for a DENSE box, by Lemma~\ref{lem:terminal}(b). The terminal boxes form a chain spanning $U$, so by \eqref{eq:chain-sums} the numbers $\LIS(B)$ add up to at most $\LIS(U)$.
 
-  \emph{Incorrect answers.} Both bounds hold conditioned on the event that all answers are correct. Since $\Est_t(U) \in [0,1]$, removing the conditioning adds $\delta\hat s(U)$ by \eqref{eq:5_prob}.
+  \emph{Incorrect answers.} Both bounds were proved for fixed correct answers. Since $\Est_t(U) \in [0,1]$, removing this assumption moves the expectation by at most $\delta$, by \eqref{eq:5_prob}.
+\end{proof}
 
-  \emph{Collecting terms.} With $D \le 3\mu^{-1}\log n$, $\mu^{-1}\log n \ge 1$ and $\delta \le \alpha/128$, the coefficient of $\hat s(U)$ in \eqref{eq:5.6}, plus $\delta$, is at most $(12 + 0.3 + 4.5 + 0.1)\alpha\mu^{-1}\log n \le 17\alpha\mu^{-1}\log n$, and in \eqref{eq:thm5.1_upper} it is at most $(2 + 0.3 + 0.1)\alpha\mu^{-1}\log n \le 3\alpha\mu^{-1}\log n$. Finally $\hat s(U) \le \hat w(U)$.
+\begin{lemma}[Savings]\label{lem:savings}
+  Suppose the terminal boxes are partitioned into groups such that the boxes of each group form a chain spanning some box $A$, and that for some $\nu \le 1$ every group satisfies
+  \[
+    \sum_{B \text{ DENSE in the group}} \hat s(\mathcal{G}_B) \;\le\; (1-\nu)\,\hat w(A,U).
+  \]
+  Then $\sum_B P_B \le \big(\tau - (\tau-\mu)\,\nu\big)\,\hat s(U)$.
+\end{lemma}
+
+\begin{proof}
+  Every terminal box has $P_B \le \mu\,\hat w(B,U) + (\tau-\mu)\,\hat s(\mathcal{G}_B)$, where we set $\hat s(\mathcal{G}_B) = 0$ if $B$ is not DENSE. In a group spanning $A$, the widths $\hat w(B,U)$ add up to $\hat w(A,U)$ by \eqref{eq:chain-sums}. Since $\tau \ge \mu$, the group contributes at most $\mu\hat w(A,U) + (\tau-\mu)(1-\nu)\hat w(A,U) = (\tau - (\tau-\mu)\nu)\hat w(A,U)$. The widths $\hat w(A,U)$ of the groups add up to $\hat s(U)$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:onelevel}]
+  Put every terminal box in a group of its own. For a DENSE box, Lemma~\ref{lem:dichotomy} gives the hypothesis of Lemma~\ref{lem:savings} with $\nu = \mu/2 - \mu^2 - 2\alpha$; for an EXACT or SPARSE box the hypothesis holds trivially. With $\mu = \tau/4$ and $\tau \le 1$,
+  \[
+    (\tau-\mu)\,\nu \;=\; \frac{3\tau}{4}\Big(\frac{\tau}{8} - \frac{\tau^2}{16}\Big) - \frac{3\tau}{2}\,\alpha \;\ge\; \frac{3\tau^2}{64} - 1.5\,\alpha,
+  \]
+  so $\sum_B P_B \le \tau(1 - 3\tau/64)\,\hat s(U) + 1.5\alpha\,\hat s(U)$. Insert this into Lemma~\ref{lem:adding-up}. With $D \le 3\mu^{-1}\log n$, $\mu^{-1}\log n \ge 1$ and $\delta \le \alpha/128$, the coefficient of $\hat s(U)$ in the lower bound, $4\alpha D + 3\delta D + 4.5\alpha + \delta$, is at most $17\alpha\mu^{-1}\log n$, and in the upper bound it is at most $3\alpha\mu^{-1}\log n$. Finally $\hat s(U) \le \hat w(U)$.
 \end{proof}
 
 %==============================================================
 \section{Iterating the levels: running time $(\varepsilon^{-1}\log n)^{O(1/\varepsilon)}$}\label{sec:iterate}
 
-Let $\tau_0 = 1$ and $\beta_0 = 0$. At level $t \ge 1$ we take $\mu_t = \tau_{t-1}/4$. The grid precision $\alpha$, the accuracy $\delta = \alpha^2/32$ and the density threshold $\eta$ are the same at every level. By Theorem~\ref{thm:onelevel}, one level maps primary error and slack $(\tau, \beta)$ to $(\tau(1 - \tau/32),\ \beta + 2\eta + 17\alpha\mu^{-1}\log n)$.
+Let $\tau_0 = 1$ and $\beta_0 = 0$. At level $t \ge 1$ we take $\mu_t = \tau_{t-1}/4$. The grid precision $\alpha$, the accuracy $\delta = \alpha^2/32$ and the density threshold $\eta$ are the same at every level. One level shrinks the primary error by a factor $1 - c\tau^k$, with $k = 1$ here and $k = 2$ for the two-phase descent of Section~\ref{sec:twostage}. The next lemma turns this into a bound after $t$ levels.
 
-\paragraph{Parameters.} Let $K = \lceil 128/\varepsilon\rceil$ be the number of levels, $\eta = \varepsilon/(16K)$, $\alpha = \varepsilon^2/(3000K\log n)$ and $\delta = \alpha^2/32$. Then $\alpha = \Theta(\varepsilon^3/\log n)$ and $\eta = \Theta(\varepsilon^2)$, and the assumptions of Section~\ref{sec:splitters} hold at every level.
+\begin{lemma}[]\label{lem:decay}
+  Let $k \ge 1$ be an integer and $0 < c < 1$, and let $\tau_t = (1 + kct)^{-1/k}$ for $t \ge 0$. Then $\tau_{t-1}\big(1 - c\,\tau_{t-1}^k\big) \le \tau_t$ for every $t \ge 1$.
+\end{lemma}
+
+\begin{proof}
+  For $y \in [0,1)$, $(1-y)^{-k} \ge 1 + ky$. With $y = c\tau_{t-1}^k$,
+  \[
+    \Big(\tau_{t-1}\big(1 - c\tau_{t-1}^k\big)\Big)^{-k} \;\ge\; \tau_{t-1}^{-k}\big(1 + kc\,\tau_{t-1}^k\big) \;=\; \tau_{t-1}^{-k} + kc \;=\; 1 + kct \;=\; \tau_t^{-k}. \qedhere
+  \]
+\end{proof}
 
 \begin{corollary}\label{cor:iterate}
-  Let $\tau_t = 32/(32 + t)$ and $\beta_t = t\,(2\eta + 357\,\alpha\varepsilon^{-1}\log n)$. For every $t \le K$ and every box $U$,
-  \[
-    \LIS(U) - \tau_t\,\hat s(U) - \beta_t\,\hat w(U) \;\le\; \mathbb{E}[\Est_t(U)]\,\hat s(U) \;\le\; \LIS(U) + \beta_t\,\hat w(U).
-  \]
-  In particular $\tau_K < \varepsilon/4$ and $\beta_K \le \varepsilon/4$.
+  Let $K$ be the smallest integer with $64/(64 + 3K) < \varepsilon/4$, so $K \le 86/\varepsilon$. Let $\eta = \varepsilon/(16K)$, $\alpha = c\,\varepsilon^2/(K\log n)$ for a small absolute constant $c$ ($c = 1/3000$ suffices), and $\delta = \alpha^2/32$. Then for every $t \le K$ and every box $U$, $\Est_t$ satisfies \eqref{eq:5.1} with primary error $\tau_t = 64/(64 + 3t)$ and some slack $\beta_t$, and $\tau_K < \varepsilon/4$ and $\beta_K \le \varepsilon/4$.
 \end{corollary}
 
 \begin{proof}
-  Induction on $t$; the case $t = 0$ is $\LIS(U) - \hat s(U) \le 0 \le \LIS(U)$. For $t \ge 1$, Theorem~\ref{thm:onelevel} with $\mu_t = \tau_{t-1}/4$ applies. The primary error is at most $\tau_t$, since
-  \[
-    \frac{1}{\tau_{t-1}\big(1-\frac{\tau_{t-1}}{32}\big)} = \frac{1}{\tau_{t-1}} + \frac{1}{32-\tau_{t-1}} \;\ge\; \frac{1}{\tau_{t-1}} + \frac{1}{32} \;=\; \frac{1}{\tau_t}.
-  \]
-  Every level has the same lower bound on its safety fraction: $\tau_{t-1} \ge \tau_K = 32/(32 + K)$, and $K \le 129/\varepsilon$ gives $32 + K \le 161/\varepsilon$, so $\mu_t^{-1} = 4/\tau_{t-1} \le 21/\varepsilon$. So each level adds slack at most $2\eta + 17\cdot 21\,\alpha\varepsilon^{-1}\log n = 2\eta + 357\,\alpha\varepsilon^{-1}\log n$. Finally $\tau_K < 32/K \le \varepsilon/4$, and with the parameters above $\beta_K = \varepsilon/8 + 357\varepsilon/3000 \le \varepsilon/4$.
+  Induction on $t$; for $t = 0$, \eqref{eq:5.1} reads $\LIS(U) - \hat s(U) \le 0 \le \LIS(U)$. For $t \ge 1$, Theorem~\ref{thm:onelevel} with $\mu_t = \tau_{t-1}/4$ gives primary error $\tau_{t-1}(1 - 3\tau_{t-1}/64)$, which is at most $\tau_t$ by Lemma~\ref{lem:decay} with $k = 1$ and $c = 3/64$; \eqref{eq:5.1} only becomes weaker when $\tau$ grows. Every level has $\mu_t^{-1} = 4/\tau_{t-1} \le 4/\tau_K \le 21/\varepsilon$, since $64 + 3K \le 325/\varepsilon$. So each level adds slack at most $2\eta + 357\,\alpha\varepsilon^{-1}\log n$, and $\beta_K \le \varepsilon/8 + 357c\,\varepsilon \le \varepsilon/4$. The assumptions of Section~\ref{sec:splitters} hold at every level.
 \end{proof}
 
 \begin{theorem}\label{thm:main}
@@ -470,32 +482,7 @@ Algorithm~\ref{alg:twostage} gives the descent. It has a phase $p \in \{0,1\}$ a
   \end{algorithmic}
 \end{algorithm}
 
-Each root-to-leaf path contains at most one phase incrementing box. The names reflect the case of interest, where $\log n$ is large compared with $\log(1/\varepsilon)$; then $\alpha_{\mathrm{fine}} \le \alpha_{\mathrm{coarse}}$ for the values of Lemma~\ref{lem:twostage-params}. The analysis never uses $\alpha_{\mathrm{fine}} \le \alpha_{\mathrm{coarse}}$. With those values $\alpha_{\mathrm{fine}}^2 \le \alpha_{\mathrm{coarse}}$ holds for every $n$, which places $\theta$ below the estimated width of the phase incrementing box, so the descent goes on to a coarse search in that box itself, reusing its answer. Even this is not needed: if $\theta$ were larger, the phase incrementing box would itself be a run-out box.
-
-Table~\ref{tab:twostage-params} lists the parameters of this section, what each one controls, and the conditions that the analysis uses.
-
-\begin{table}[htb]
-  \centering
-  \small
-  \renewcommand{\arraystretch}{1.3}
-  \begin{tabular}{@{}>{\raggedright}p{0.2\textwidth} >{\raggedright}p{0.4\textwidth} >{\raggedright\arraybackslash}p{0.33\textwidth}@{}}
-    \toprule
-    Parameter & What it controls & Conditions and value \\
-    \midrule
-    target error $\varepsilon$ & additive error of the final estimate, as a fraction of $n$ & given \\
-    number of levels $K$ & levels of boosting & $\lceil 16384/\varepsilon^2\rceil$ \\
-    primary error $\tau_t$ & coefficient of $\hat s(C)$ in the error of $\Est_t$ & $(1+t/1024)^{-1/2}$ (Corollary~\ref{cor:twostage-iterate}) \\
-    safety fraction $\mu_t$ & threshold of the splitter test at level $t$ & $\tau_{t-1}/4$ \\
-    fine precision $\alpha_{\mathrm{fine}}$ & grid searched before the first failed search; its leaks add up over at most $D_0 = 3\mu^{-1}\log n$ depths & $\alpha_{\mathrm{fine}} \le 1/17$, $3\alpha_{\mathrm{fine}} \le \mu/16$; value $\varepsilon^2/(3500K\log n)$ \\
-    coarse precision $\alpha_{\mathrm{coarse}}$ & grid searched after the first failed search, and grid of $\Terminal$; its leaks add up over at most $D_1 = 5\mu^{-1}\log(1/\alpha_{\mathrm{fine}})$ depths & $2\alpha_{\mathrm{coarse}} \le \mu/16$; value $\varepsilon^2/(5700K\log(1/\alpha_{\mathrm{fine}}))$ \\
-    accuracy $\delta$ & additive error of the oracle's size estimates, as a fraction of the width of the strip & $\delta \le \min(\alpha_{\mathrm{fine}},\alpha_{\mathrm{coarse}})^2/32$ \\
-    density threshold $\eta$ & strips with less than about this fraction of their global width are SPARSE and estimated by $0$ & $\varepsilon/(16K)$ \\
-    threshold $\theta$ & estimated width below which a box in phase 1 is a run-out box & $\alpha_{\mathrm{fine}}^2\,w(A,U)/(16\alpha_{\mathrm{coarse}})$, for the phase incrementing box $A$ \\
-    runs per gridbox $\kappa'$ & repetitions of the weaker estimator in $\Terminal$ & $\lceil 2\alpha_{\mathrm{coarse}}^{-2}\ln(840\,\alpha_{\mathrm{coarse}}^{-5})\rceil$ \\
-    \bottomrule
-  \end{tabular}
-  \caption{Parameters of the two-phase descent, with the values of Lemma~\ref{lem:twostage-params}.}\label{tab:twostage-params}
-\end{table}
+Each root-to-leaf path contains at most one phase incrementing box. The names reflect the case of interest, where $\log n$ is large compared with $\log(1/\varepsilon)$; then $\alpha_{\mathrm{fine}} \le \alpha_{\mathrm{coarse}}$ for the values of Corollary~\ref{cor:twostage-iterate}. The analysis never uses $\alpha_{\mathrm{fine}} \le \alpha_{\mathrm{coarse}}$. With those values $\alpha_{\mathrm{fine}}^2 \le \alpha_{\mathrm{coarse}}$ holds for every $n$, which places $\theta$ below the estimated width of the phase incrementing box, so the descent goes on to a coarse search in that box itself, reusing its answer. Even this is not needed: if $\theta$ were larger, the phase incrementing box would itself be a run-out box.
 
 \subsection{Chains of small boxes}\label{sec:twostage-small}
 
@@ -545,7 +532,7 @@ For a splitter $x$, $H(x)$ and $h(x)$ are as in Section~\ref{sec:structure}, and
   (a) A failure node does not change the box, and split nodes split as in Section~\ref{sec:algorithm}. (b) As in Proposition~\ref{prop:tree}(b); a path contains at most one failure node. (c) The first claims hold as in (a). For a run-out box, $w(B,U) \le \theta$ and (O1) for $B$ and $A$ give $\hat w(B,U) \le (1+\delta)\alpha_{\mathrm{fine}}^2\hat w(A,U)/(16\alpha_{\mathrm{coarse}}(1-\delta)) \le \alpha_{\mathrm{fine}}^2\hat w(A,U)/(12\alpha_{\mathrm{coarse}})$. (d) Phase 0 is Proposition~\ref{prop:tree}(c). The phase-1 split nodes of a path lie in its phase incrementing box $A$ and have width at least $\alpha_{\mathrm{fine}}^2\hat w(A,U)/(17\alpha_{\mathrm{coarse}}) \ge \alpha_{\mathrm{fine}}^3\hat w(A,U)$, and each split shrinks the width by $1 - \mu/2$, so there are at most $1 + 6\mu^{-1}\ln(1/\alpha_{\mathrm{fine}}) \le 5\mu^{-1}\log(1/\alpha_{\mathrm{fine}})$ of them.
 \end{proof}
 
-The lemmas of Section~\ref{sec:analysis} carry over as follows. Lemma~\ref{lem:descent} holds with $D_0 + D_1$ in place of $D$, by Proposition~\ref{prop:twostage-tree}(b). Lemma~\ref{lem:terminal} holds for dense terminal boxes with $\alpha_{\mathrm{coarse}}$ and $\kappa'$. Lemma~\ref{lem:general} holds with $2(\alpha(x)h(x) + \alpha(y)h(y))$ in place of $2\alpha(h(x) + h(y))$, with $\mathcal{G}_B$ a gridchain of $G_{\alpha_{\mathrm{coarse}}}(B,U)$ and last term $3\alpha_{\mathrm{coarse}}\hat w(B,U)$. The corner term changes because the leak of Lemma~\ref{lem:splitters} at a splitter $x$ is $2\alpha$ times the width of $H(x)$, where $\alpha$ is the precision of the grid searched at $H(x)$: fine for splitters found in phase 0 and coarse for those found in phase 1.
+The lemmas of Section~\ref{sec:analysis} carry over as follows. Lemma~\ref{lem:walk} holds with $D_0 + D_1$ in place of $D$, by Proposition~\ref{prop:twostage-tree}(b). Lemma~\ref{lem:terminal} holds for dense terminal boxes with $\alpha_{\mathrm{coarse}}$ and $\kappa'$. Lemma~\ref{lem:general} holds with $2(\alpha(x)h(x) + \alpha(y)h(y))$ in place of $2\alpha(h(x) + h(y))$, with $\mathcal{G}_B$ a gridchain of $G_{\alpha_{\mathrm{coarse}}}(B,U)$ and last term $3\alpha_{\mathrm{coarse}}\hat w(B,U)$. The corner term changes because the leak of Lemma~\ref{lem:splitters} at a splitter $x$ is $2\alpha$ times the width of $H(x)$, where $\alpha$ is the precision of the grid searched at $H(x)$: fine for splitters found in phase 0 and coarse for those found in phase 1.
 
 \begin{lemma}[Run-out boxes share the saving]\label{lem:twostage-savings}
   Let $A$ be a phase incrementing box, assume the conditions of Corollary~\ref{cor:small-rounding} for $A$ with $\alpha = \alpha_{\mathrm{fine}}$, $32\delta \le \alpha_{\mathrm{coarse}}^2$ and $\alpha_{\mathrm{coarse}} \le 1/4$, and let $\nu = \mu/2 - \mu^2 - \max(3\alpha_{\mathrm{fine}}, 2\alpha_{\mathrm{coarse}}) \ge 0$. For every dense terminal box $B$ inside $A$ let $\mathcal{G}_B$ be any gridchain of $G_{\alpha_{\mathrm{coarse}}}(B,U)$. Then
@@ -561,28 +548,24 @@ The lemmas of Section~\ref{sec:analysis} carry over as follows. Lemma~\ref{lem:d
 \end{proof}
 
 \begin{theorem}[One level, two-phase descent]\label{thm:twostage-onelevel}
-  Assume \eqref{eq:5.1}, and let $\mu = \tau/4$. Assume $\alpha_{\mathrm{fine}} \le 1/17$, $3\alpha_{\mathrm{fine}} \le \mu/16$, $2\alpha_{\mathrm{coarse}} \le \mu/16$ and $\delta \le \min(\alpha_{\mathrm{fine}},\alpha_{\mathrm{coarse}})^2/32$. Then for every box $U$,
+  Assume \eqref{eq:5.1}, and let $\mu = \tau/4$. Assume $\alpha_{\mathrm{fine}} \le 1/17$, $3\alpha_{\mathrm{fine}} \le \mu/16$, $2\alpha_{\mathrm{coarse}} \le \mu/16$ and $\delta \le \min(\alpha_{\mathrm{fine}},\alpha_{\mathrm{coarse}})^2/32$, and write
+  \[
+    \sigma \;=\; \alpha_{\mathrm{fine}}\,\mu^{-1}\log n + \alpha_{\mathrm{coarse}}\,\mu^{-1}\log(1/\alpha_{\mathrm{fine}})
+  \]
+  for the slack of the two phases. Then for every box $U$,
   \begin{align}
-    \mathbb{E}[\Est_t(U)]\,\hat s(U) \;&\ge\; \LIS(U) - \tau\Big(1-\frac{\tau^2}{2048}\Big)\hat s(U) \notag\\
-    &\qquad - \Big(\beta + 2\eta + 13\,\alpha_{\mathrm{fine}}\mu^{-1}\log n + 21\,\alpha_{\mathrm{coarse}}\mu^{-1}\log(1/\alpha_{\mathrm{fine}})\Big)\hat w(U), \label{eq:twostage-lower}\\
-    \mathbb{E}[\Est_t(U)]\,\hat s(U) \;&\le\; \LIS(U) + \Big(\beta + \alpha_{\mathrm{fine}}\mu^{-1}\log n + \alpha_{\mathrm{coarse}}\mu^{-1}\log(1/\alpha_{\mathrm{fine}})\Big)\hat w(U). \label{eq:twostage-upper}
+    \mathbb{E}[\Est_t(U)]\,\hat s(U) \;&\ge\; \LIS(U) - \tau\big(1-c\,\tau^2\big)\hat s(U) - \big(\beta + 2\eta + 21\,\sigma\big)\hat w(U), \label{eq:twostage-lower}\\
+    \mathbb{E}[\Est_t(U)]\,\hat s(U) \;&\le\; \LIS(U) + \big(\beta + \sigma\big)\hat w(U), \label{eq:twostage-upper}
   \end{align}
+  where $c > 0$ is an absolute constant ($c = 1/2048$ suffices).
 \end{theorem}
 
 \begin{proof}
-  Fix an LIS $L$ of $U$. For a terminal box $B$, let $P_B = 0$ if $B$ is SPARSE, $P_B = \mu\hat w(B,U)$ if EXACT, and $P_B = \mu\hat w(B,U) + (\tau-\mu)\hat s(\mathcal{G}_B)$ if dense. Lemma~\ref{lem:general}, carried over, gives
-  \begin{multline}\label{eq:twostage-onebox}
-    |L\cap\st(B,U)| \le \hat w(B,U)\,\mathbb{E}[\Est_t(B,U)] + P_B\\
-    + 2\big(\alpha(x)\,h(x) + \alpha(y)\,h(y)\big) + (\beta+2\eta)\,\hat w(B) + 3\alpha_{\mathrm{coarse}}\,\hat w(B,U).
-  \end{multline}
-  A run-out box has no failed search of its own, so the primary error is bounded per phase incrementing box rather than per box. A terminal box outside all phase incrementing boxes is EXACT or SPARSE, with $P_B \le (\tau/4)\hat w(B,U)$. A phase incrementing box $A$ may also contain EXACT and SPARSE terminal boxes; each of them has $P_B \le \mu\hat w(B,U)$, the bound for a dense box whose gridchain is empty. Since the widths of all terminal boxes inside $A$ add up to $\hat w(A,U)$, Lemma~\ref{lem:twostage-savings} gives $\sum_{B\subseteq A}P_B \le \mu\hat w(A,U) + (\tau-\mu)(1-\nu^2)\hat w(A,U) = \tau\hat w(A,U) - (\tau-\mu)\nu^2\hat w(A,U)$, and $\nu \ge \mu/4 - \mu/16 \ge \tau/32$ gives $(\tau - \mu)\nu^2 \ge \tau^3/2048$. So $\sum_B P_B \le \tau(1 - \tau^2/2048)\hat s(U)$.
+  \emph{Adding up.} Lemma~\ref{lem:adding-up} holds with three changes. The corner terms add up to $4\sum_H \alpha(x_H)\hat w(H,U) \le 4(\alpha_{\mathrm{fine}}D_0 + \alpha_{\mathrm{coarse}}D_1)\hat s(U)$, by Proposition~\ref{prop:twostage-tree}(b), where $x_H$ is the splitter found at the split node $H$. The descent term is $3\delta(D_0 + D_1)\hat s(U)$. The grid terms use $\alpha_{\mathrm{coarse}}$.
 
-  Sum \eqref{eq:twostage-onebox} over the terminal boxes. As in \eqref{eq:thm5.1_t_bound}, the corner terms sum to $4\sum_H \alpha(x_H)\hat w(H,U) \le 4(\alpha_{\mathrm{fine}}D_0 + \alpha_{\mathrm{coarse}}D_1)\hat s(U)$ over the split nodes $H$ with splitters $x_H$. With Lemma~\ref{lem:descent} and the incorrect answers,
-  \begin{multline*}
-    \LIS(U) \le \mathbb{E}[\Est_t(U)]\,\hat s(U) + \tau\Big(1-\frac{\tau^2}{2048}\Big)\hat s(U) + (\beta+2\eta)\hat w(U)\\
-    + \big(4\alpha_{\mathrm{fine}} D_0 + 4\alpha_{\mathrm{coarse}} D_1 + 3\delta(D_0+D_1) + 3\alpha_{\mathrm{coarse}} + \delta\big)\hat s(U).
-  \end{multline*}
-  Since $\delta \le \alpha_{\mathrm{fine}}/544$ and $\delta \le \alpha_{\mathrm{coarse}}/4096$, the terms with $D_0$ (and $\delta$) are at most $13\alpha_{\mathrm{fine}}\mu^{-1}\log n$, and the terms with $D_1$ (and $3\alpha_{\mathrm{coarse}}$, using $\mu^{-1}\log(1/\alpha_{\mathrm{fine}}) \ge 16$) are at most $21\alpha_{\mathrm{coarse}}\mu^{-1}\log(1/\alpha_{\mathrm{fine}})$. The upper bound follows as \eqref{eq:thm5.1_upper}, with coefficient $2\alpha_{\mathrm{coarse}} + 3\delta(D_0 + D_1) + \delta$, which splits the same way. Finally $\hat s(U) \le \hat w(U)$.
+  \emph{Savings.} Group the terminal boxes inside each phase incrementing box $A$ together; by Proposition~\ref{prop:twostage-tree}(c) they form a chain spanning $A$. Every other terminal box is EXACT or SPARSE, and forms a group of its own. By Lemma~\ref{lem:twostage-savings}, the hypothesis of Lemma~\ref{lem:savings} holds with $\nu^2$ in place of $\nu$, where $\nu \ge \mu/4 - \mu/16 \ge \tau/32$. So $\sum_B P_B \le (\tau - (\tau-\mu)\nu^2)\hat s(U)$, and $(\tau-\mu)\nu^2 \ge (3\tau/4)(\tau^2/1024) \ge \tau^3/2048$.
+
+  \emph{Collecting terms.} Use $D_0 \le 3\mu^{-1}\log n$, $D_1 \le 5\mu^{-1}\log(1/\alpha_{\mathrm{fine}})$ and $\mu^{-1}\log(1/\alpha_{\mathrm{fine}}) \ge 16$, together with $\delta \le \alpha_{\mathrm{fine}}/544$ and $\delta \le \alpha_{\mathrm{coarse}}/4096$. Then the terms of the lower bound that involve $D_0$, together with $\delta$, are at most $13\alpha_{\mathrm{fine}}\mu^{-1}\log n$. The terms that involve $D_1$, together with the grid term $3\alpha_{\mathrm{coarse}}$, are at most $21\alpha_{\mathrm{coarse}}\mu^{-1}\log(1/\alpha_{\mathrm{fine}})$. The upper bound has no leaks, and its coefficient $2\alpha_{\mathrm{coarse}} + 3\delta(D_0+D_1) + \delta$ is at most $\sigma$. Finally $\hat s(U) \le \hat w(U)$.
 \end{proof}
 
 \subsection{Iterating the levels}\label{sec:twostage-iterate}
@@ -590,30 +573,15 @@ The lemmas of Section~\ref{sec:analysis} carry over as follows. Lemma~\ref{lem:d
 At level $t$ the safety fraction is $\mu_t = \tau_{t-1}/4$; the precisions are the same at every level.
 
 \begin{corollary}\label{cor:twostage-iterate}
-  Let $\tau_t = (1 + t/1024)^{-1/2}$ and $\beta_t = \sum_{s=1}^{t}\big(2\eta + 4\tau_{s-1}^{-1}(13\alpha_{\mathrm{fine}}\log n + 21\alpha_{\mathrm{coarse}}\log(1/\alpha_{\mathrm{fine}}))\big)$. If the assumptions of Theorem~\ref{thm:twostage-onelevel} hold at every level $s \le t$, then
+  Let $K$ be the smallest integer with $(1 + K/1024)^{-1/2} < \varepsilon/4$, so $K = O(1/\varepsilon^2)$. Let
   \[
-    \LIS(U) - \tau_t\,\hat s(U) - \beta_t\,\hat w(U) \;\le\; \mathbb{E}[\Est_t(U)]\,\hat s(U) \;\le\; \LIS(U) + \beta_t\,\hat w(U)
+    \eta = \frac{\varepsilon}{16K}, \qquad \alpha_{\mathrm{fine}} = \frac{c\,\varepsilon^2}{K\log n}, \qquad \alpha_{\mathrm{coarse}} = \frac{c\,\varepsilon^2}{K\log(1/\alpha_{\mathrm{fine}})}, \qquad \delta = \frac{\min(\alpha_{\mathrm{fine}},\alpha_{\mathrm{coarse}})^2}{32},
   \]
-  for every box $U$.
+  for a small absolute constant $c$ ($c = 1/5700$ suffices). Then for every $t \le K$, $\Est_t$ satisfies \eqref{eq:5.1} with primary error $\tau_t = (1 + t/1024)^{-1/2}$ and some slack $\beta_t$, and $\tau_K < \varepsilon/4$ and $\beta_K \le \varepsilon/4$. Moreover $\log(1/\alpha_{\mathrm{fine}}) = O(\log\log n + \log(1/\varepsilon))$.
 \end{corollary}
 
 \begin{proof}
-  Induction as in Corollary~\ref{cor:iterate}. Writing $u = 1 + (t-1)/1024$, so $\tau_{t-1}^2 = 1/u$, convexity of $(1+y)^{-1/2}$ gives
-  \[
-    \tau_{t-1}\Big(1-\frac{\tau_{t-1}^2}{2048}\Big) = u^{-1/2}\Big(1-\frac{1}{2048u}\Big) \le u^{-1/2}\Big(1+\frac{1}{1024u}\Big)^{-1/2} = \tau_t. \qedhere
-  \]
-\end{proof}
-
-\begin{lemma}[Parameters]\label{lem:twostage-params}
-  Let $K = \lceil 16384/\varepsilon^2\rceil$ and
-  \[
-    \eta = \frac{\varepsilon}{16K}, \quad \alpha_{\mathrm{fine}} = \frac{\varepsilon^2}{3500\,K\log n}, \quad \alpha_{\mathrm{coarse}} = \frac{\varepsilon^2}{5700\,K\log(1/\alpha_{\mathrm{fine}})}, \quad \delta = \frac{\min(\alpha_{\mathrm{fine}},\alpha_{\mathrm{coarse}})^2}{32}.
-  \]
-  Then $\tau_K < \varepsilon/4$ and $\beta_K \le \varepsilon/4$, the assumptions of Theorem~\ref{thm:twostage-onelevel} hold at every level, and $\log(1/\alpha_{\mathrm{fine}}) = O(\log\log n + \log(1/\varepsilon))$.
-\end{lemma}
-
-\begin{proof}
-  $1 + K/1024 > 16/\varepsilon^2$ gives $\tau_K < \varepsilon/4$. Every $\tau_{s-1}^{-1} \le \tau_K^{-1} \le 4.2/\varepsilon$, so $\beta_K \le 2\eta K + (16.8K/\varepsilon)(13\alpha_{\mathrm{fine}}\log n + 21\alpha_{\mathrm{coarse}}\log(1/\alpha_{\mathrm{fine}})) \le \varepsilon/8 + \varepsilon/16 + \varepsilon/16$. Since $\mu_t \ge \varepsilon/16.8$, the assumptions hold.
+  Induction as in Corollary~\ref{cor:iterate}, with Theorem~\ref{thm:twostage-onelevel} and $\mu_t = \tau_{t-1}/4$, and Lemma~\ref{lem:decay} with $k = 2$ and $c = 1/2048$. By the choice of $K$, $\tau_K^{-2} = 1 + K/1024 \le 17/\varepsilon^2$, so $\mu_t^{-1} \le 4/\tau_K \le 16.8/\varepsilon$ at every level. In particular $\mu_t \ge \varepsilon/16.8$, so these parameters satisfy the assumptions of Theorem~\ref{thm:twostage-onelevel}. Each level adds slack at most $2\eta + 21\cdot 16.8\,\varepsilon^{-1}\big(\alpha_{\mathrm{fine}}\log n + \alpha_{\mathrm{coarse}}\log(1/\alpha_{\mathrm{fine}})\big) = 2\eta + 706\,c\,\varepsilon/K$, so $\beta_K \le \varepsilon/8 + 706c\,\varepsilon \le \varepsilon/4$. Finally $\log(1/\alpha_{\mathrm{fine}}) = \log(1/c) + \log K + 2\log(1/\varepsilon) + \log\log n$.
 \end{proof}
 
 \begin{lemma}\label{lem:loglog}
@@ -625,13 +593,13 @@ At level $t$ the safety fraction is $\mu_t = \tau_{t-1}/4$; the precisions are t
 \end{proof}
 
 \begin{theorem}[Two-phase descent]\label{thm:twostage-main}
-  With the parameters of Lemma~\ref{lem:twostage-params} and $m = \lceil 2\varepsilon^{-2}\ln(2n)\rceil$ runs, the final estimate is within $\varepsilon n$ of $\LIS(f)$ with probability at least $1 - 1/n$. It makes $(1/\varepsilon)^{O(1/\varepsilon^2)}\cdot(\log n)^8$ queries and runs in time $(1/\varepsilon)^{O(1/\varepsilon^2)}\cdot(\log n)^8\cdot\log\log n$.
+  With the parameters of Corollary~\ref{cor:twostage-iterate} and $m = \lceil 2\varepsilon^{-2}\ln(2n)\rceil$ runs, the final estimate is within $\varepsilon n$ of $\LIS(f)$ with probability at least $1 - 1/n$. It makes $(1/\varepsilon)^{O(1/\varepsilon^2)}\cdot(\log n)^8$ queries and runs in time $(1/\varepsilon)^{O(1/\varepsilon^2)}\cdot(\log n)^8\cdot\log\log n$.
 \end{theorem}
 
 \begin{proof}
   Accuracy is as in Theorem~\ref{thm:main}. As there, $Q_t \le RQ_{t-1} + S_{\mathrm{descent}}$, where $S_{\mathrm{descent}}$ is the cost of one descent and $R = 630\alpha_{\mathrm{coarse}}^{-5}\kappa'$, since $\Terminal$ runs the weaker estimator $\kappa'$ times on each of at most $630\alpha_{\mathrm{coarse}}^{-5}$ gridboxes by (G4). As $\kappa' = O(\alpha_{\mathrm{coarse}}^{-2}\log(1/\alpha_{\mathrm{coarse}}))$, we get $R + 1 \le C\alpha_{\mathrm{coarse}}^{-8}$ for an absolute constant $C$, and $Q_K \le (R+1)^K S_{\mathrm{descent}}$.
 
-  \emph{The branching factor.} By Lemma~\ref{lem:twostage-params}, $\alpha_{\mathrm{coarse}}^{-1} \le C'\varepsilon^{-4}\max(\log(1/\varepsilon), \log\log n)$. Bounding the maximum by the sum and applying Lemma~\ref{lem:loglog} with $k = 8K$,
+  \emph{The branching factor.} By Corollary~\ref{cor:twostage-iterate}, $\alpha_{\mathrm{coarse}}^{-1} \le C'\varepsilon^{-4}\max(\log(1/\varepsilon), \log\log n)$. Bounding the maximum by the sum and applying Lemma~\ref{lem:loglog} with $k = 8K$,
   \[
     (R+1)^K \le (C''\varepsilon^{-4})^{8K}\Big(\varepsilon^{-8K} + \log n + (16K\log(8K))^{8K}\Big) = (1/\varepsilon)^{O(1/\varepsilon^2)}\cdot\log n.
   \]
@@ -642,117 +610,100 @@ At level $t$ the safety fraction is $\mu_t = \tau_{t-1}/4$; the precisions are t
 \end{proof}
 
 %==============================================================
-\section{Multiplicative estimates from additive ones}\label{sec:loss}
+\section{A multiplicative estimate of the distance to monotonicity}\label{sec:loss}
 
-Write $\loss_f = n - \LIS(f)$ for the number of points outside a longest increasing subsequence of $f$, and $\varepsilon_f = \loss_f/n$ for the distance to monotonicity. This section turns any additive estimator into one whose error is a fraction $\gamma$ of $\loss_f$, plus an additive term $\varepsilon n$ whose cost is only polynomial in $1/\varepsilon$.
+Write $\loss_f = n - \LIS(f)$ for the number of points outside a longest increasing subsequence of $f$, and $\varepsilon_f = \loss_f/n$ for the distance to monotonicity. Sections~\ref{sec:iterate} and \ref{sec:twostage} estimate $\LIS(f)$ within $\varepsilon n$, which estimates $\varepsilon_f$ within $\varepsilon$. This says little when $\varepsilon_f$ is smaller than $\varepsilon$. This section turns either additive estimate into a \emph{multiplicative} estimate of $\varepsilon_f$, one within a factor $1+\gamma$ of the true value, with no additive error. The additive estimator is used only as a black box, through the following guarantee.
 
 \begin{definition}[Additive estimator]\label{def:additive}
-  An \emph{additive estimator with accuracy $\varepsilon'$} is a randomized procedure $A$ that, given a box $C$, returns a number $A(C) \in [0, \hat w(C)]$ with
+  Let $\varepsilon' \in (0,1]$. An \emph{additive estimator with accuracy $\varepsilon'$} is a randomized algorithm $A$ that, given query access to an array $g$ of $N \le n$ distinct numbers, returns a number $A(g) \in [0,N]$ with
   \[
-    \big|\mathbb{E}[A(C)] - \LIS(C)\big| \;\le\; \varepsilon'\,\hat w(C),
+    \big|\mathbb{E}[A(g)] - \LIS(g)\big| \;\le\; \varepsilon' N.
   \]
-  where $\hat w(C)$ is the number of indices of $C$. Let $T(\varepsilon')$ be the largest number of queries made by one call.
+  We write $T(\varepsilon')$ for the largest number of queries it makes on an array of length at most $n$, and assume that $T(\varepsilon')$ does not increase when $\varepsilon'$ increases.
 \end{definition}
 
-The estimators of Sections~\ref{sec:iterate} and \ref{sec:twostage} give additive estimators. Given $C$ and a target $\varepsilon_0$, call the oracle once on $(C,C)$ and return $\min\big(\hat w(C),\ s(C)\cdot\Est_K(C)\big)$, where $s(C)$ is the oracle's estimate of the size of $C$ and $\Est_K$ uses the parameters chosen for $\varepsilon_0$. By Corollary~\ref{cor:iterate} (or Corollary~\ref{cor:twostage-iterate}), $\hat s(C)\,\mathbb{E}[\Est_K(C)]$ is within $(\varepsilon_0/2)\,\hat w(C)$ of $\LIS(C)$. Replacing $\hat s(C)$ by $s(C)$ and capping at $\hat w(C)$ costs at most $\delta\,\hat w(C) + n^{-10}\hat w(C)$ more, so the accuracy is at most $\varepsilon_0$.
-
-\subsection{The reduction}\label{sec:loss-reduction}
-
-Fix $\gamma, \varepsilon \in (0,1]$ and an additive estimator $A$ with accuracy $\gamma^2/128$. The procedure $\LEst(B)$ is Algorithm~\ref{alg:est} with universe $U = \mathbb{B}$, except that at a box $B$ with no $\mu$-splitter it returns $A(B)/\hat w(B)$ instead of $\Terminal(B,\mathbb{B})$. Its parameters are
-\[
-  \mu = \frac{\gamma}{4}, \qquad \alpha = \frac{\varepsilon\gamma}{1000\log n}, \qquad \delta = \frac{\alpha^2}{32}, \qquad \eta = \frac12 .
-\]
-They satisfy the assumptions of Section~\ref{sec:splitters}. With $U = \mathbb{B}$, the width $\hat w(B,\mathbb{B})$ is the number of indices of $B$, which is known without queries, so a correct answer is never SPARSE. A run of $\LEst(\mathbb{B})$ makes one descent and at most one call of $A$. The final estimate $X$ is $n$ times the average of $m = \lceil 2\varepsilon^{-2}\ln(2n)\rceil$ independent runs.
-
-The precision $\alpha$, which depends on $\varepsilon$, is used only by this one descent. The black box $A$ is called with accuracy $\gamma^2/128$ no matter what $\varepsilon$ is.
-
-\subsection{Analysis}\label{sec:loss-analysis}
-
-Section~\ref{sec:structure} applies with $U = \mathbb{B}$: up to probability $\delta$ we may fix the oracle answers of the descent and assume they are correct. Proposition~\ref{prop:tree} holds with $D \le 3\mu^{-1}\log n = 12\gamma^{-1}\log n$, and Lemma~\ref{lem:descent} holds, because every output lies in $[0,1]$. Fix a longest increasing subsequence $L$ of $f$. For a terminal box $B$ with corners $x$ and $y$, let
-\begin{itemize}
-  \item $N_B$ be the number of points of the strip $\st(B,\mathbb{B})$ that are not in $L$, and
-  \item $\mathrm{leak}(B) = 3\alpha\big(h(x) + h(y)\big)$, the corner term, where $h(x)$ is the width of the box in which the splitter $x$ was found ($h = 0$ at the corners of $\mathbb{B}$).
-\end{itemize}
-
-\begin{lemma}[Terminal boxes are locally far from sorted]\label{lem:loss-counts}
-  Let $B$ be a terminal box.
-  \begin{itemize}
-    \item[(a)] At most $(\gamma/3)\,N_B + \mathrm{leak}(B)$ points of $L$ lie in $\st(B,\mathbb{B})$ but not in $B$.
-    \item[(b)] If $B$ has no $\mu$-splitter, then $\hat w(B) \le \dfrac{128}{3\gamma}\big(N_B + \mathrm{leak}(B)\big)$. In particular $(\gamma^2/128)\,\hat w(B) \le (\gamma/3)\,N_B + \mathrm{leak}(B)$.
-  \end{itemize}
-\end{lemma}
-
-\begin{proof}
-  (a) The points of $L$ in the strip below $B$ violate the corner $x$ and lie in the strip over the index interval $S_x$ of Section~\ref{sec:terminal-boxes}. By Lemma~\ref{lem:splitters} for the box in which $x$ was found, their number $\ell$ satisfies $\ell \le \mu\,\hat w(S_x,\mathbb{B}) + 2\alpha\,h(x)$. The strip over $S_x$ holds these $\ell$ points of $L$ and some number $k$ of points not in $L$, so $\ell \le \mu(\ell + k) + 2\alpha h(x)$, that is $\ell \le \frac{\mu}{1-\mu}k + \frac{2}{1-\mu}\alpha h(x) \le \frac{\gamma}{3}k + 3\alpha h(x)$, since $\mu = \gamma/4 \le 1/4$. The same holds above $B$ with $y$ and $S_y$. The intervals $S_x$ and $S_y$ are disjoint, so the two counts $k$ add up to at most $N_B$.
-
-  (b) Let $\mathcal{G}_B$ be the gridchain of $G_\alpha(B,\mathbb{B})$ given by (G3) for $L \cap B$. By Lemma~\ref{lem:dichotomy}, at least $(\mu/2 - \mu^2 - 2\alpha)\,\hat w(B) \ge (\gamma/16 - 2\alpha)\,\hat w(B)$ points of the strip lie outside $\mathcal{G}_B$. Each of them is not in $L$ (at most $N_B$ points), or in $L$ but outside $B$ (at most $(\gamma/3)N_B + \mathrm{leak}(B)$ points, by (a)), or in $L \cap B$ but outside $\mathcal{G}_B$ (at most $\alpha\,\hat w(B)$ points, by (G3)). Hence
-  \[
-    \Big(\frac{\gamma}{16} - 3\alpha\Big)\hat w(B) \;\le\; \frac43\big(N_B + \mathrm{leak}(B)\big).
-  \]
-  Since $\alpha \le \gamma/1000$, the left side is at least $(\gamma/32)\,\hat w(B)$, which gives the first claim. Multiplying it by $\gamma^2/128$ and using $\gamma \le 1$ gives the second.
-\end{proof}
-
-\begin{theorem}[Loss-form estimate]\label{thm:loss-main}
-  With probability at least $1 - 1/n$, the final estimate $X$ satisfies $|X - \LIS(f)| \le \gamma\,\loss_f + \varepsilon n$. It makes at most $m\cdot\big(T(\gamma^2/128) + O(\varepsilon^{-4}\gamma^{-5}(\log n)^6)\big)$ queries.
-\end{theorem}
-
-\begin{proof}
-  \emph{One terminal box.} Let $\mathrm{out}_B$ be the output of the call reached at a terminal box $B$. We claim
-  \begin{equation}\label{eq:loss-onebox}
-    \LIS(B) - \frac{\gamma}{3}N_B - \mathrm{leak}(B) \;\le\; \hat w(B)\,\mathbb{E}[\mathrm{out}_B] \;\le\; \LIS(B) + \frac{\gamma}{3}N_B + \mathrm{leak}(B).
-  \end{equation}
-  For an EXACT box, $\hat w(B)\,\mathrm{out}_B = \LIS(B)$. For a box with no splitter, $\hat w(B)\,\mathbb{E}[\mathrm{out}_B] = \mathbb{E}[A(B)]$, which is within $(\gamma^2/128)\,\hat w(B)$ of $\LIS(B)$, and Lemma~\ref{lem:loss-counts}(b) bounds this.
-
-  \emph{Adding up.} By Proposition~\ref{prop:tree}(a) the strips of the terminal boxes partition the input points. So the numbers $N_B$ add up to $\loss_f$, and the points of $L$ in the strips add up to $\LIS(f)$. In each strip they are the points of $L \cap B$, at most $\LIS(B)$ of them, plus the points bounded in Lemma~\ref{lem:loss-counts}(a). By \eqref{eq:chain-sums} the numbers $\LIS(B)$ add up to at most $\LIS(f)$, and by \eqref{eq:thm5.1_t_bound} the leaks add up to at most $6\alpha D n$. Summing \eqref{eq:loss-onebox},
-  \[
-    \LIS(f) - \frac{2\gamma}{3}\loss_f - 12\alpha D n \;\le\; \sum_B \hat w(B)\,\mathbb{E}[\mathrm{out}_B] \;\le\; \LIS(f) + \frac{\gamma}{3}\loss_f + 6\alpha D n.
-  \]
-
-  \emph{The descent and incorrect answers.} By Lemma~\ref{lem:descent} the middle sum is within $3\delta D n$ of $n\,\mathbb{E}[\LEst(\mathbb{B})]$, and removing the assumption that the answers are correct moves the expectation by at most $\delta n$. With $D \le 12\gamma^{-1}\log n$ and $\alpha = \varepsilon\gamma/(1000\log n)$, we have $12\alpha D \le 0.144\,\varepsilon$, and $3\delta D + \delta \le 0.01\,\varepsilon$ since $\delta \le \alpha/128$. So $|n\,\mathbb{E}[\LEst(\mathbb{B})] - \LIS(f)| \le (2\gamma/3)\loss_f + \varepsilon n/4$.
-
-  \emph{Concentration.} The outputs lie in $[0,1]$, so by Hoeffding's inequality the average of the $m$ runs is within $\varepsilon/2$ of $\mathbb{E}[\LEst(\mathbb{B})]$ except with probability $2e^{-m\varepsilon^2/2} \le 1/n$.
-
-  \emph{Cost.} A run makes one call of $A$ and one descent. The descent visits at most $D + 1 \le 16\gamma^{-1}\log n$ boxes, and by Proposition~\ref{prop:oracle} with $\eta = 1/2$ each oracle call makes $O(\delta^{-2}\log n) = O(\alpha^{-4}\log n) = O(\varepsilon^{-4}\gamma^{-4}(\log n)^5)$ queries.
-\end{proof}
+Both estimators of this paper are additive estimators. Running $\Est_K$ once on the bounding box of $g$, with the parameters of Corollary~\ref{cor:iterate} or Corollary~\ref{cor:twostage-iterate} for $\varepsilon = \varepsilon'$, and multiplying by $N$ gives expected error at most $(\tau_K + \beta_K)N \le \varepsilon' N/2$.
 
 \begin{theorem}[Distance to monotonicity]\label{thm:distance}
-  Assume $\varepsilon_f > 0$ and $n \ge 16$, let $\gamma \in (0,1]$, and let $A$ be an additive estimator with accuracy $\gamma^2/8192$. There is an algorithm that, with probability at least $1 - 1/n$, outputs $\varepsilon_{\mathrm{est}}$ with $\varepsilon_{\mathrm{est}} \le \varepsilon_f \le (1+\gamma)\,\varepsilon_{\mathrm{est}}$, using
+  Assume $\varepsilon_f > 0$ and $n \ge 16$, let $\gamma \in (0,1]$, and let $A$ be an additive estimator. There is an algorithm that, with probability at least $1 - 1/n$, outputs $\varepsilon_{\mathrm{est}}$ with $\varepsilon_{\mathrm{est}} \le \varepsilon_f \le (1+\gamma)\,\varepsilon_{\mathrm{est}}$. It makes
   \[
-    O\big(\gamma^{-2}\varepsilon_f^{-2}\log n\big)\cdot T(\gamma^2/8192) \;+\; O\big(\gamma^{-11}\varepsilon_f^{-6}(\log n)^7\big)
+    O\big(\gamma^{-2}\varepsilon_f^{-2}\log n\big)\cdot T\big(\gamma\varepsilon_f/128\big)
   \]
   queries.
 \end{theorem}
 
+\medskip
+\noindent\textit{Outline.} An additive estimate with error $\varepsilon n$ is only useful if $\varepsilon$ is small compared with $\varepsilon_f$, and we do not know $\varepsilon_f$. So we guess its scale, and we do this in rounds. In round $i$ we guess that $\varepsilon_f$ is about $2^{-i}$ and run the black box with additive error a small fraction of that guess, $\varepsilon_i = (\gamma/8)\cdot 2^{-i}$. The guesses halve each round, so they go from coarse to fine.
+
+To decide when a guess is good enough, we introduce a stand-in $d_i$ for $\varepsilon_f$. Since $\varepsilon_f = 1 - \LIS(f)/n$, we set $d_i = 1 - X_i/n$, replacing $\LIS(f)$ with the estimate $X_i$ from round $i$. The additive estimate then traps $d_i$ between $\varepsilon_f - \varepsilon_i$ and $\varepsilon_f + \varepsilon_i$, so $d_i$ is $\varepsilon_f$ up to an additive error $\varepsilon_i$ that we choose. We stop at the first round where $d_i \ge 2\cdot 2^{-i}$, once the stand-in $d_i$ is clearly larger than the scale we are guessing, and output a slightly shrunken $d_i$.
+
+Two things then need to be checked. First, stopping is safe. If the loop stops at round $i$, the stopping condition forces $2^{-i} \le \varepsilon_f$, so the additive error $\varepsilon_i$ is at most $(\gamma/8)\varepsilon_f$. Both errors in the trap are now small multiples of $\varepsilon_f$, which pins $d_i$ within a factor $1 + O(\gamma)$ of $\varepsilon_f$. Second, the loop stops in time. Once the guess $2^{-i}$ falls to $\varepsilon_f/4$, the stand-in $d_i$ is close to $\varepsilon_f$ and therefore at least $3\cdot 2^{-i}$, so the test passes. This happens after about $\log(1/\varepsilon_f)$ rounds, and the additive error is still about $\gamma\varepsilon_f$ at that point, so no round asks the black box for an accuracy much finer than $\gamma\varepsilon_f$.
+
 \begin{proof}
-  For $i = 1, 2, \ldots$, run Theorem~\ref{thm:loss-main} with loss coefficient $\gamma/8$ (so $A$ needs accuracy $(\gamma/8)^2/128 = \gamma^2/8192$), additive error $\varepsilon_i = (\gamma/8)\,2^{-i}$, and $\lceil 2\varepsilon_i^{-2}\ln(2n^2)\rceil$ runs, so that round $i$ fails with probability at most $1/n^2$. Let $X_i$ be its output and $d_i = 1 - X_i/n$. Stop at the first $i$ with $d_i \ge 2\cdot 2^{-i}$, and output $\varepsilon_{\mathrm{est}} = d_i/(1+\gamma/4)$. If every round is accurate, dividing Theorem~\ref{thm:loss-main} by $n$ gives
+  For $i = 1, 2, \ldots$, let $\varepsilon_i = (\gamma/8)\,2^{-i}$. Round $i$ runs $A$ on $f$ with accuracy $\varepsilon_i/2$, independently $m_i = \lceil 8\varepsilon_i^{-2}\ln(2n^2)\rceil$ times, and lets $X_i$ be the average of the outputs. Let $d_i = 1 - X_i/n$. Stop at the first $i$ with $d_i \ge 2\cdot 2^{-i}$, and output $\varepsilon_{\mathrm{est}} = d_i/(1+\gamma/4)$.
+
+  Call round $i$ \emph{accurate} if
+  \begin{equation}\label{eq:round-accurate}
+    \LIS(f) - \frac{\gamma}{8}\,\loss_f - \varepsilon_i n \;\le\; X_i \;\le\; \LIS(f) + \frac{\gamma}{8}\,\loss_f + \varepsilon_i n.
+  \end{equation}
+  The loss terms are not needed for the runs of $A$; we allow them because Appendix~\ref{app:reduction} reuses this proof with an estimate that has them. The outputs of $A$ on $f$ lie in $[0,n]$, and their mean is within $\varepsilon_i n/2$ of $\LIS(f)$. By Hoeffding's inequality, their average differs from this mean by more than $\varepsilon_i n/2$ with probability at most $2e^{-m_i\varepsilon_i^2/2} \le 1/n^2$. So round $i$ is accurate except with probability $1/n^2$.
+
+  Assume every round is accurate. Dividing \eqref{eq:round-accurate} by $n$,
   \[
     \Big(1-\frac{\gamma}{8}\Big)\varepsilon_f - \varepsilon_i \;\le\; d_i \;\le\; \Big(1+\frac{\gamma}{8}\Big)\varepsilon_f + \varepsilon_i.
   \]
 
-  \emph{Stopping is safe.} If the loop stops at round $i$, the right side gives $(1+\gamma/8)\varepsilon_f \ge (2 - \gamma/8)2^{-i} \ge (1+\gamma/8)2^{-i}$, so $2^{-i} \le \varepsilon_f$ and $\varepsilon_i \le (\gamma/8)\varepsilon_f$. Then $(1-\gamma/4)\varepsilon_f \le d_i \le (1+\gamma/4)\varepsilon_f$, so $\varepsilon_{\mathrm{est}} \le \varepsilon_f \le \varepsilon_{\mathrm{est}}(1+\gamma/4)/(1-\gamma/4) \le (1+\gamma)\varepsilon_{\mathrm{est}}$.
+  \textit{Stopping is safe.} Suppose the loop stops at round $i$, so $d_i \ge 2\cdot 2^{-i}$. Combine this with the upper side of the trap:
+  \[
+    \Big(1+\frac{\gamma}{8}\Big)\varepsilon_f \;\ge\; d_i - \varepsilon_i \;\ge\; 2\cdot 2^{-i} - \frac{\gamma}{8}\,2^{-i} \;=\; \Big(2-\frac{\gamma}{8}\Big)2^{-i} \;\ge\; \Big(1+\frac{\gamma}{8}\Big)2^{-i},
+  \]
+  where the last step uses $\gamma/8 \le 1/2$. Dividing by $1+\gamma/8$ gives $2^{-i} \le \varepsilon_f$, and multiplying by $\gamma/8$ gives $\varepsilon_i \le (\gamma/8)\varepsilon_f$. Put this into both sides of the trap:
+  \[
+    \Big(1-\frac{\gamma}{4}\Big)\varepsilon_f \;\le\; d_i \;\le\; \Big(1+\frac{\gamma}{4}\Big)\varepsilon_f.
+  \]
+  The right end gives $\varepsilon_{\mathrm{est}} = d_i/(1+\gamma/4) \le \varepsilon_f$. The left end gives $\varepsilon_f \le d_i/(1-\gamma/4) = \varepsilon_{\mathrm{est}}\cdot(1+\gamma/4)/(1-\gamma/4)$. This fraction is at most $1+\gamma$, because, using $\gamma^2 \le \gamma$,
+  \[
+    (1+\gamma)\Big(1-\frac{\gamma}{4}\Big) \;=\; 1 + \frac{3\gamma}{4} - \frac{\gamma^2}{4} \;\ge\; 1 + \frac{\gamma}{2} \;\ge\; 1 + \frac{\gamma}{4}.
+  \]
+  Hence $\varepsilon_f \le (1+\gamma)\cdot\varepsilon_{\mathrm{est}}$.
 
-  \emph{The loop stops in time.} Let $j$ be the first $i$ with $2^{-i} \le \varepsilon_f/4$; then $2^{-j} > \varepsilon_f/8$. At round $j$ the left side gives $d_j \ge (7/8)\cdot 4\cdot 2^{-j} - 2^{-j}/8 \ge 2\cdot 2^{-j}$, so the loop stops by round $j < \log(8n)$, and $\varepsilon_j > \gamma\varepsilon_f/64$.
+  \textit{The loop stops in time.} Let $j$ be the first $i \ge 1$ with $2^{-i} \le \varepsilon_f/4$. Two facts about $j$:
+  \begin{enumerate}
+    \item $\varepsilon_f \ge 4\cdot 2^{-j}$, by definition.
+    \item $2^{-j} > \varepsilon_f/8$. If $j = 1$, this says $1/2 > \varepsilon_f/8$, which is true because $\varepsilon_f \le 1$. If $j \ge 2$, then $2^{-(j-1)} > \varepsilon_f/4$, and halving both sides gives the claim.
+  \end{enumerate}
+  If the loop has not stopped before round $j$, then the lower side of the trap, fact 1 and $\gamma/8 \le 1/8$ give
+  \[
+    d_j \;\ge\; \frac{7}{8}\,\varepsilon_f - \frac18\,2^{-j} \;\ge\; \frac72\,2^{-j} - \frac18\,2^{-j} \;\ge\; 2\cdot 2^{-j},
+  \]
+  so the test passes and the loop stops by round $j$. By fact 2, $j < \log(8/\varepsilon_f) \le \log(8n)$, because $\varepsilon_f = \loss_f/n \ge 1/n$. Every round that runs has $i \le j$, so $2^{-i} \ge 2^{-j} > \varepsilon_f/8$, and therefore
+  \[
+    \varepsilon_i \;=\; \frac{\gamma}{8}\,2^{-i} \;>\; \frac{\gamma\,\varepsilon_f}{64}.
+  \]
 
-  \emph{Probability and cost.} All rounds are accurate with probability at least $1 - \log(8n)/n^2 \ge 1 - 1/n$. The number of runs in round $i$ is proportional to $\varepsilon_i^{-2}$, so it grows by a factor $4$ per round, and rounds $1$ to $j$ together cost at most $4/3$ times round $j$. Insert $\varepsilon_j > \gamma\varepsilon_f/64$ into Theorem~\ref{thm:loss-main}.
+  \textit{Probability and cost.} All rounds are accurate with probability at least $1 - \log(8n)/n^2 \ge 1 - 1/n$. Round $i$ makes $m_i\cdot T(\varepsilon_i/2)$ queries. Up to rounding, $m_i$ grows by a factor $4$ per round, and $T(\varepsilon_i/2) \le T(\varepsilon_j/2)$ since $\varepsilon_i \ge \varepsilon_j$, so rounds $1$ to $j$ together make at most $(4/3 + o(1))\,m_j\,T(\varepsilon_j/2)$ queries. Since $\varepsilon_j > \gamma\varepsilon_f/64$, this is $O(\gamma^{-2}\varepsilon_f^{-2}\log n)\cdot T(\gamma\varepsilon_f/128)$.
 \end{proof}
 
-\paragraph{Instances.} Take $A$ from Section~\ref{sec:iterate} or Section~\ref{sec:twostage} with target $\varepsilon_0 = \gamma^2/8192$.
-\begin{itemize}
-  \item From Section~\ref{sec:iterate}, $T = (\gamma^{-1}\log n)^{O(\gamma^{-2})}$, so Theorem~\ref{thm:distance} uses $(\gamma^{-1}\log n)^{O(\gamma^{-2})}\cdot\varepsilon_f^{-6}$ queries.
-  \item From Section~\ref{sec:twostage}, one call is $(R+1)^K$ times one descent, so $T = (1/\gamma)^{O(\gamma^{-4})}\cdot(\log n)^7$, and Theorem~\ref{thm:distance} uses $(1/\gamma)^{O(\gamma^{-4})}\cdot\varepsilon_f^{-6}\cdot(\log n)^8$ queries.
-\end{itemize}
-In both, $\varepsilon_f$ enters only through the single descent of the reduction and the number of runs, never through the black box. That is why its degree is an absolute constant.
+\begin{corollary}\label{cor:distance-instances}
+  With the estimator of Theorem~\ref{thm:main} as $A$, the algorithm of Theorem~\ref{thm:distance} makes $\big((\gamma\varepsilon_f)^{-1}\log n\big)^{O(1/(\gamma\varepsilon_f))}$ queries. With the estimator of Theorem~\ref{thm:twostage-main} as $A$, it makes $\big(1/(\gamma\varepsilon_f)\big)^{O((\gamma\varepsilon_f)^{-2})}\cdot(\log n)^8$ queries.
+\end{corollary}
+
+\begin{proof}
+  One run of $\Est_K$ makes at most $(R+1)^K S_{\mathrm{descent}}$ queries. By the proof of Theorem~\ref{thm:main} this is $(\varepsilon'^{-1}\log n)^{O(1/\varepsilon')}$ for accuracy $\varepsilon'$, and by the proof of Theorem~\ref{thm:twostage-main} it is $(1/\varepsilon')^{O(1/\varepsilon'^2)}\cdot(\log n)^7$. Insert $\varepsilon' = \gamma\varepsilon_f/128$ into Theorem~\ref{thm:distance}; the factor $O(\gamma^{-2}\varepsilon_f^{-2}\log n)$ is absorbed in the first case and adds the eighth factor $\log n$ in the second.
+\end{proof}
+
+The exponent in Corollary~\ref{cor:distance-instances} grows with $1/\varepsilon_f$, because the black box is asked for accuracy of order $\gamma\varepsilon_f$. Appendix~\ref{app:reduction} gives a second way to use the black box, which asks it only for accuracy of order $\gamma^2$: one descent first cuts $f$ into boxes, and stops only at boxes that are locally far from sorted. With the two-phase estimator it makes $(1/\gamma)^{O(\gamma^{-4})}\cdot\varepsilon_f^{-6}\cdot(\log n)^8$ queries, which is less when $\varepsilon_f$ is small compared with $\gamma$.
 
 %==============================================================
-\section{Concluding remarks}\label{sec:conclusion}
+% \section{Concluding remarks}\label{sec:conclusion}
 
-The whole analysis rests on one dichotomy. Either a box has a splitter, and the descent moves into a smaller box while the safety of the splitter caps how much of the longest increasing subsequence it can lose, or it has none, and then every gridchain misses a constant fraction of the strip (Lemma~\ref{lem:dichotomy}). For the additive estimate, each level of boosting turns this missing fraction into a constant-factor reduction of the primary error (Section~\ref{sec:analysis}). For the distance to monotonicity, the same fact says that a box with no splitter is locally far from sorted, so an additive estimate on that box is already a multiplicative estimate of its loss (Section~\ref{sec:loss}). The two-phase descent separates the two roles of the grid precision, accuracy of the descent and size of $\Terminal$'s grid, at the cost of a quadratically slower decay per level. We mention three directions.
+% The whole analysis rests on one dichotomy. Either a box has a splitter, and the descent moves into a smaller box while the safety of the splitter caps how much of the longest increasing subsequence it can lose, or it has none, and then every gridchain misses a constant fraction of the strip (Lemma~\ref{lem:dichotomy}). For the additive estimate, each level of boosting turns this missing fraction into a constant-factor reduction of the primary error (Lemma~\ref{lem:savings}). For the distance to monotonicity, the same fact, together with the safety of the corners, says that a box with no splitter is locally far from sorted, so an additive estimate on that box is already a multiplicative estimate of its loss (Lemma~\ref{lem:loss-counts}, Appendix~\ref{app:reduction}). The two-phase descent separates the two roles of the grid precision, accuracy of the descent and size of $\Terminal$'s grid, at the cost of a saving of order $\mu^2$ instead of $\mu$ per level. We mention three directions.
 
-\paragraph{The dependence on $\varepsilon$ and on $\gamma$.} The two-phase descent needs $\Theta(1/\varepsilon^2)$ levels because a run-out box gets its saving only collectively, through the phase incrementing box, which costs a factor $\mu$ (Lemma~\ref{lem:twostage-savings}). Whether $(1/\varepsilon)^{O(1/\varepsilon)}\cdot(\log n)^{O(1)}$ is achievable, combining the decay rate of Section~\ref{sec:iterate} with the absolute exponent of Section~\ref{sec:twostage}, is open. Such an estimator, used in Theorem~\ref{thm:distance}, would also improve the dependence on $\gamma$ there to $(1/\gamma)^{O(\gamma^{-2})}$.
+% \paragraph{The dependence on $\varepsilon$.} The two-phase descent needs $\Theta(1/\varepsilon^2)$ levels because a run-out box gets its saving only collectively, through its phase incrementing box (Lemma~\ref{lem:twostage-savings}). Whether $(1/\varepsilon)^{O(1/\varepsilon)}\cdot(\log n)^{O(1)}$ is achievable, combining the decay rate of Section~\ref{sec:iterate} with the absolute exponent of Section~\ref{sec:twostage}, is open. By Corollary~\ref{cor:distance-reduction}, such an estimator would also give $(1/\gamma)^{O(\gamma^{-2})}\cdot\varepsilon_f^{-6}\cdot(\log n)^{O(1)}$ for the distance to monotonicity.
 
-\paragraph{A loss-form black box.} The reduction asks the black box for an additive guarantee of accuracy $\Theta(\gamma^2)$, and reaching that accuracy by boosting takes $\Theta(\gamma^{-2})$ levels, or $\Theta(\gamma^{-4})$ with the two-phase descent. The proof of Theorem~\ref{thm:loss-main} would go through for a black box whose error is at most $(\gamma/c)\loss(C) + (\gamma^2/c)\hat w(C)$ for a suitable absolute constant $c$, where $\loss(C) = \hat s(C) - \LIS(C)$: at a box with no splitter, $\loss(B) \le N_B$. Boosting with the primary error measured against $\loss(C)$ instead of $\hat s(C)$ reaches primary error $\gamma$ in about $\gamma^{-1}\log(1/\gamma)$ levels, with parameters that depend only on $\gamma$. We expect this to bring the exponent in $\gamma$ down to $O(\gamma^{-1}\log(1/\gamma))$ with the descent of Section~\ref{sec:algorithm}, while keeping the degree of $1/\varepsilon_f$ an absolute constant.
+% \paragraph{The dependence on $\gamma$.} The reduction of Appendix~\ref{app:reduction} needs accuracy of order $\gamma^2$ from the black box, because a box with no splitter certifies only about a $\gamma$ fraction of its strip outside $L$, and the additive error must be a fraction $\gamma$ of that. Rerunning the boosting with the primary error measured against the loss instead of the size reaches loss coefficient $\gamma$ in $O(\gamma^{-1}\log(1/\gamma))$ levels, and such an estimator can be used in the reduction in place of $A$. This improves the exponent in $\gamma$, at the price of a second analysis that we do not include.
 
-\paragraph{The exponent of $\log n$.} Four of the eight factors of $\log n$ in Theorem~\ref{thm:twostage-main} come from $\delta^{-2}$, with $\delta \approx \alpha_{\mathrm{fine}}^2$. The fine grid needs this accuracy only for the partial column in Lemma~\ref{lem:splitters} and the estimation error of each safety test, summed over the $O(\mu^{-1}\log n)$ phase-0 split nodes; the rest of what it provides is used once per phase incrementing box, where Lemma~\ref{lem:twostage-savings} tolerates an error of order $\mu^2\hat w(A,U)$. Replacing the phase-0 sample by a relative approximation (Li, Long and Srinivasan, 2001), with relative error $\Theta(\mu)$ and additive error $\Theta(\mu^2\alpha_{\mathrm{fine}})$, uses $O(\mu^{-3}\alpha_{\mathrm{fine}}^{-1}\log(n/\alpha_{\mathrm{fine}}))$ points instead of $\Theta(\alpha_{\mathrm{fine}}^{-4}\log n)$. We expect this to give $(1/\varepsilon)^{O(1/\varepsilon^2)}\cdot(\log n)^5$ queries, but it requires a second kind of oracle answer, a descent that chooses its direction from a freshly sampled point, and new versions of Lemmas~\ref{lem:splitters} and \ref{lem:dichotomy} and Corollary~\ref{cor:small-rounding}.
+% \paragraph{The exponent of $\log n$.} Four of the eight factors of $\log n$ in Theorem~\ref{thm:twostage-main} come from $\delta^{-2}$, with $\delta \approx \alpha_{\mathrm{fine}}^2$. The fine grid needs this accuracy only for the partial column in Lemma~\ref{lem:splitters} and the estimation error of each safety test, summed over the $O(\mu^{-1}\log n)$ phase-0 split nodes; the rest of what it provides is used once per phase incrementing box, where Lemma~\ref{lem:twostage-savings} tolerates an error of order $\mu^2\hat w(A,U)$. Replacing the phase-0 sample by a relative approximation (Li, Long and Srinivasan, 2001), with relative error $\Theta(\mu)$ and additive error $\Theta(\mu^2\alpha_{\mathrm{fine}})$, uses $O(\mu^{-3}\alpha_{\mathrm{fine}}^{-1}\log(n/\alpha_{\mathrm{fine}}))$ points instead of $\Theta(\alpha_{\mathrm{fine}}^{-4}\log n)$. We expect this to give $(1/\varepsilon)^{O(1/\varepsilon^2)}\cdot(\log n)^5$ queries, but it requires a second kind of oracle answer, a descent that chooses its direction from a freshly sampled point, and new versions of Lemmas~\ref{lem:splitters} and \ref{lem:dichotomy} and Corollary~\ref{cor:small-rounding}.
 
 %==============================================================
 \appendix
@@ -820,6 +771,89 @@ For a box $C \subseteq \st(B,U)$, the estimate $s(C)$ is $\hat w(B)$ times the f
   \emph{(G4).} $r \le 3/\alpha$. Since $\alpha^2 N/16 \ge 17$, at most $17/\alpha^2$ values are selected, so there are at most $20/\alpha^2$ row lines, and a column contains at most $(20/\alpha^2)(21/\alpha^2)/2 = 210\alpha^{-4}$ gridboxes.
 
   \emph{Cost.} An EXACT call queries at most $\omega$ indices; any other call makes $\lceil 2\eta^{-2}\ln(8n^{10})\rceil + N' = O(\eta^{-2}\log n + \eta^{-1}\delta^{-2}\log n)$ queries.
+\end{proof}
+
+%==============================================================
+\section{Keeping $\varepsilon_f$ out of the exponent}\label{app:reduction}
+
+Section~\ref{sec:loss} runs the black box $A$ on all of $f$ with accuracy of order $\gamma\varepsilon_f$, so $\varepsilon_f$ enters the exponent of the running time. This appendix asks $A$ only for accuracy of order $\gamma^2$, whatever $\varepsilon_f$ is. A single descent first cuts $f$ into a chain of boxes. It splits only at safe splitters, so it loses few points of a longest increasing subsequence at the cuts, and it stops only at boxes with no splitter. By the dichotomy lemma, such a box is \emph{locally} far from sorted: about a $\gamma$ fraction of its strip lies outside a longest increasing subsequence, even if $f$ as a whole is nearly sorted. On such a box an additive error of order $\gamma^2$ times its width is already a fraction $\gamma$ of its local loss. The additive error $\varepsilon n$ comes only from the leaks of the one descent, whose cost is polynomial in $1/\varepsilon$. As in Section~\ref{sec:loss}, $A$ is used only through Definition~\ref{def:additive}.
+
+\paragraph{The array of a box.} For a box $B$, let $g_B$ be the array on the indices of $B$, of length $\hat w(B)$, with $g_B(i) = f(i)$ if $f(i) \in 2(B)$, and $g_B(i) = b - i$ otherwise, where $b$ is the bottom side of $B$. A query to $g_B$ is one query to $f$. The entries of the second kind lie below all entries of the first kind and decrease with $i$. So an increasing sequence of $g_B$ contains at most one of them, and the rest is an increasing sequence of points of $B$. Hence
+\begin{equation}\label{eq:gB}
+  \LIS(B) \;\le\; \LIS(g_B) \;\le\; \LIS(B) + 1.
+\end{equation}
+
+\subsection{The reduction}\label{sec:loss-reduction}
+
+Fix $\gamma, \varepsilon \in (0,1]$ and an additive estimator $A$ with accuracy $c_0\gamma^2$, for a small absolute constant $c_0$ ($c_0 = 1/256$ suffices). The procedure $\REst(B)$ is Algorithm~\ref{alg:est} with universe $U = \mathbb{B}$, except at a box $B$ with no $\mu$-splitter: there it returns $A(g_B)/\hat w(B)$ instead of $\Terminal(B,\mathbb{B})$. Its parameters are
+\[
+  \mu = \frac{\gamma}{4}, \qquad \alpha = \frac{c_1\,\varepsilon\gamma}{\log n}, \qquad \delta = \frac{\alpha^2}{32}, \qquad \eta = \frac12,
+\]
+for a small absolute constant $c_1$ ($c_1 = 1/1000$ suffices). They satisfy the assumptions of Section~\ref{sec:splitters}. With $U = \mathbb{B}$, the width $\hat w(B,\mathbb{B})$ is the number of indices of $B$, which is known without queries, so a correct answer is never SPARSE. A run of $\REst(\mathbb{B})$ makes one descent and at most one call of $A$. The final estimate $X$ is $n$ times the average of $m = \lceil 2\varepsilon^{-2}\ln(2n)\rceil$ independent runs.
+
+The precision $\alpha$, which depends on $\varepsilon$, is used only by this one descent. The black box $A$ is called with accuracy $c_0\gamma^2$, whatever $\varepsilon$ is.
+
+\subsection{Analysis}\label{sec:loss-analysis}
+
+Section~\ref{sec:structure} applies with $U = \mathbb{B}$: up to probability $\delta$ we may fix the oracle answers of the descent and assume they are correct. Proposition~\ref{prop:tree} holds with $D \le 3\mu^{-1}\log n = 12\gamma^{-1}\log n$, and Lemma~\ref{lem:walk} holds, because every output lies in $[0,1]$. Fix a longest increasing subsequence $L$ of $f$. For a terminal box $B$ with corners $x$ and $y$, let
+\begin{itemize}
+  \item $N_B$ be the number of points of the strip $\st(B,\mathbb{B})$ that are not in $L$, and
+  \item $\leak(B) = 3\alpha\big(h(x) + h(y)\big)$, the corner term, where $h(x)$ is the width of the box in which the splitter $x$ was found ($h = 0$ at the corners of $\mathbb{B}$).
+\end{itemize}
+
+\begin{lemma}[Terminal boxes are locally far from sorted]\label{lem:loss-counts}
+  Let $B$ be a terminal box.
+  \begin{itemize}
+    \item[(a)] At most $(\gamma/3)\,N_B + \leak(B)$ points of $L$ lie in $\st(B,\mathbb{B})$ but not in $B$.
+    \item[(b)] If $B$ has no $\mu$-splitter, then $\hat w(B) \le \dfrac{128}{3\gamma}\big(N_B + \leak(B)\big)$.
+  \end{itemize}
+\end{lemma}
+
+\begin{proof}
+  (a) The points of $L$ in the strip below $B$ violate the corner $x$ and lie in the strip over the index interval $S_x$ of Section~\ref{sec:terminal-boxes}. By Lemma~\ref{lem:splitters} for the box in which $x$ was found, their number $\ell$ satisfies $\ell \le \mu\,\hat w(S_x,\mathbb{B}) + 2\alpha\,h(x)$. The strip over $S_x$ holds these $\ell$ points of $L$ and some number $k$ of points not in $L$, so $\ell \le \mu(\ell + k) + 2\alpha h(x)$, that is $\ell \le \frac{\mu}{1-\mu}k + \frac{2}{1-\mu}\alpha h(x) \le \frac{\gamma}{3}k + 3\alpha h(x)$, since $\mu = \gamma/4 \le 1/4$. The same holds above $B$ with $y$ and $S_y$. The intervals $S_x$ and $S_y$ are disjoint, so the two counts $k$ add up to at most $N_B$.
+
+  (b) Let $\mathcal{G}_B$ be the gridchain of $G_\alpha(B,\mathbb{B})$ given by (G3) for $L \cap B$. By Lemma~\ref{lem:dichotomy}, at least $(\mu/2 - \mu^2 - 2\alpha)\,\hat w(B) \ge (\gamma/16 - 2\alpha)\,\hat w(B)$ points of the strip lie outside $\mathcal{G}_B$. Each such point falls under one of three cases:
+  \begin{itemize}
+    \item it is not in $L$, and there are at most $N_B$ of these;
+    \item it is in $L$ but outside $B$, and there are at most $(\gamma/3)N_B + \leak(B)$ of these, by (a);
+    \item it is in $L \cap B$ but outside $\mathcal{G}_B$, and there are at most $\alpha\,\hat w(B)$ of these, by (G3).
+  \end{itemize}
+  Hence $(\gamma/16 - 3\alpha)\hat w(B) \le \frac43(N_B + \leak(B))$. Since $\alpha \le \gamma/1000$, the left side is at least $(\gamma/32)\,\hat w(B)$.
+\end{proof}
+
+\begin{theorem}[Loss-form estimate]\label{thm:loss-main}
+  With probability at least $1 - 1/n$, the final estimate $X$ satisfies $|X - \LIS(f)| \le \gamma\,\loss_f + \varepsilon n$. It makes at most $m\cdot\big(T(c_0\gamma^2) + O(\varepsilon^{-4}\gamma^{-5}(\log n)^6)\big)$ queries.
+\end{theorem}
+
+\begin{proof}
+  \emph{One terminal box.} Let $\mathrm{out}_B$ be the output of the call reached at a terminal box $B$. We claim
+  \begin{equation}\label{eq:loss-onebox}
+    \LIS(B) - \frac{\gamma}{3}N_B - \leak(B) \;\le\; \hat w(B)\,\mathbb{E}[\mathrm{out}_B] \;\le\; \LIS(B) + \frac{\gamma}{3}N_B + \leak(B).
+  \end{equation}
+  For an EXACT box, $\hat w(B)\,\mathrm{out}_B = \LIS(B)$. If $B$ has no splitter, $\hat w(B)\,\mathbb{E}[\mathrm{out}_B] = \mathbb{E}[A(g_B)]$, which is within $c_0\gamma^2\hat w(B)$ of $\LIS(g_B)$, hence within $c_0\gamma^2\hat w(B) + 1$ of $\LIS(B)$ by \eqref{eq:gB}. A DENSE certificate gives $\hat w(B) \ge 1/\delta$, so $1 \le \delta\hat w(B)$, and $c_0\gamma^2 + \delta \le \gamma^2/128$. By Lemma~\ref{lem:loss-counts}(b), $(\gamma^2/128)\,\hat w(B) \le (\gamma/3)(N_B + \leak(B))$.
+
+  \emph{Adding up.} By Proposition~\ref{prop:tree}(a) the strips of the terminal boxes partition the input points. So the numbers $N_B$ add up to $\loss_f$, and the points of $L$ in the strips add up to $\LIS(f)$. In each strip they are the points of $L \cap B$, at most $\LIS(B)$ of them, plus the points bounded in Lemma~\ref{lem:loss-counts}(a). By \eqref{eq:chain-sums} the numbers $\LIS(B)$ add up to at most $\LIS(f)$, and by \eqref{eq:thm5.1_t_bound} the leaks add up to at most $6\alpha D n$. Summing \eqref{eq:loss-onebox},
+  \[
+    \LIS(f) - \frac{2\gamma}{3}\loss_f - 12\alpha D n \;\le\; \sum_B \hat w(B)\,\mathbb{E}[\mathrm{out}_B] \;\le\; \LIS(f) + \frac{\gamma}{3}\loss_f + 6\alpha D n.
+  \]
+
+  \emph{The descent and incorrect answers.} By Lemma~\ref{lem:walk} the middle sum is within $3\delta D n$ of $n\,\mathbb{E}[\REst(\mathbb{B})]$, and removing the assumption that the answers are correct moves the expectation by at most $\delta n$. With $D \le 12\gamma^{-1}\log n$ and $\alpha = c_1\varepsilon\gamma/\log n$, we have $12\alpha D \le 144c_1\varepsilon \le \varepsilon/6$ and $3\delta D + \delta \le \varepsilon/12$. So $|n\,\mathbb{E}[\REst(\mathbb{B})] - \LIS(f)| \le (2\gamma/3)\loss_f + \varepsilon n/4$.
+
+  \emph{Concentration.} The outputs lie in $[0,1]$, so by Hoeffding's inequality the average of the $m$ runs is within $\varepsilon/2$ of $\mathbb{E}[\REst(\mathbb{B})]$ except with probability $2e^{-m\varepsilon^2/2} \le 1/n$.
+
+  \emph{Cost.} A run makes one call of $A$ and one descent. The descent visits at most $D + 1 \le 16\gamma^{-1}\log n$ boxes, and by Proposition~\ref{prop:oracle} with $\eta = 1/2$ each oracle call makes $O(\delta^{-2}\log n) = O(\varepsilon^{-4}\gamma^{-4}(\log n)^5)$ queries.
+\end{proof}
+
+\begin{corollary}[Distance to monotonicity, $\varepsilon_f$ outside the exponent]\label{cor:distance-reduction}
+  Assume $\varepsilon_f > 0$ and $n \ge 16$, let $\gamma \in (0,1]$, and let $A$ be an additive estimator with accuracy $c_0\gamma^2/64$. There is an algorithm that, with probability at least $1 - 1/n$, outputs $\varepsilon_{\mathrm{est}}$ with $\varepsilon_{\mathrm{est}} \le \varepsilon_f \le (1+\gamma)\,\varepsilon_{\mathrm{est}}$, using
+  \[
+    O\big(\gamma^{-2}\varepsilon_f^{-2}\log n\big)\cdot T\big(c_0\gamma^2/64\big) \;+\; O\big(\gamma^{-11}\varepsilon_f^{-6}(\log n)^7\big)
+  \]
+  queries. With the estimator of Theorem~\ref{thm:main} as $A$ this is $(\gamma^{-1}\log n)^{O(\gamma^{-2})}\cdot\varepsilon_f^{-6}$ queries, and with the estimator of Theorem~\ref{thm:twostage-main} it is $(1/\gamma)^{O(\gamma^{-4})}\cdot\varepsilon_f^{-6}\cdot(\log n)^8$ queries.
+\end{corollary}
+
+\begin{proof}
+  Use the search in the proof of Theorem~\ref{thm:distance}, but let round $i$ run Theorem~\ref{thm:loss-main} with $\gamma/8$ in place of $\gamma$, additive error $\varepsilon_i$ and $\lceil 2\varepsilon_i^{-2}\ln(2n^2)\rceil$ runs, and let $X_i$ be its output. Then round $i$ is accurate in the sense of \eqref{eq:round-accurate} except with probability $1/n^2$, and the rest of that proof applies word for word. The number of runs grows by a factor $4$ per round, so rounds $1$ to $j$ together cost at most $4/3$ times round $j$; insert $\varepsilon_j > \gamma\varepsilon_f/64$ into the cost of Theorem~\ref{thm:loss-main}. For the two instances, one call of $A$ is one run of $\Est_K$, which makes $(\gamma^{-1}\log n)^{O(\gamma^{-2})}$ queries by the proof of Theorem~\ref{thm:main}, and $(1/\gamma)^{O(\gamma^{-4})}\cdot(\log n)^7$ queries by the proof of Theorem~\ref{thm:twostage-main}, at accuracy $c_0\gamma^2/64$. In both, $\varepsilon_f$ enters only through the single descent and the number of runs, never through the black box.
 \end{proof}
 
 \end{document}

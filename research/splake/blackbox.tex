@@ -1,0 +1,291 @@
+\documentclass[11pt]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage[margin=1in]{geometry}
+\usepackage{enumitem}
+\usepackage{booktabs}
+\usepackage{lmodern}
+\usepackage{algorithm}
+\usepackage[noend]{algpseudocode}
+\algrenewcommand{\algorithmiccomment}[1]{\hfill\textit{// #1}}
+
+\allowdisplaybreaks
+\emergencystretch=3em
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist[itemize]{topsep=0.2em,itemsep=0.2em}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{fact}[theorem]{Fact}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+
+\DeclareMathOperator{\LIS}{LIS}
+\DeclareMathOperator{\loss}{loss}
+\DeclareMathOperator{\REst}{REst}
+\DeclareMathOperator{\st}{st}
+\DeclareMathOperator{\BL}{BL}
+\DeclareMathOperator{\TR}{TR}
+\DeclareMathOperator{\viol}{viol}
+\DeclareMathOperator{\leak}{leak}
+\DeclareMathOperator{\Terminal}{Terminal}
+
+\numberwithin{equation}{section}
+
+\title{Loss-form black boxes:\\ keeping $\varepsilon_f$ out of the exponent}
+\author{Note for the LIS simplification project}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+  We give a reduction that takes any estimator of $\LIS$ whose error is a small multiple of the loss plus a small additive term, run with loss coefficient of order $\gamma$ and additive accuracy of order $\gamma^2$, and returns an estimator with loss coefficient $\gamma$ and \emph{any} additive accuracy $\varepsilon$, at an extra cost polynomial in $1/\varepsilon$, $1/\gamma$ and $\log n$. The black box is never asked for an accuracy that depends on $\varepsilon$. Plugged into the search over the scale of the distance to monotonicity $\varepsilon_f$, this gives a $(1+\gamma)$-approximation of $\varepsilon_f$ in which $\varepsilon_f$ enters only through a fixed polynomial $\varepsilon_f^{-6}$. With the loss-form estimators of the main paper as black boxes, the exponent depends on $\gamma$ alone and is $O(\gamma^{-1}\log(1/\gamma))$, or $O(\gamma^{-2}\log(1/\gamma))$ for the version with an absolute exponent of $\log n$. An additive estimator is the special case with loss coefficient $0$, so the same reduction also converts any additive estimator into a loss-form one (Section~\ref{sec:conversion}).
+\end{abstract}
+
+%==============================================================
+\section{Setting and imported facts}\label{sec:setting}
+
+We use the notation of the main paper. The input is an array $f$ of $n$ distinct numbers, viewed as the points $(i,f(i))$. For boxes $B \subseteq U$, $\st(B,U) = 1(B)\times 2(U)$ is the $U$-strip of $B$, $\hat s(B)$ is the number of input points in $B$, $\hat w(B,U) = \hat s(\st(B,U))$, and $\hat w(B)$ is the number of indices of $B$. Throughout, the universe is the bounding box $\mathbb{B}$, so $\hat w(B,\mathbb{B}) = \hat w(B)$ is known without queries. For a set $Y$ of points, $\LIS(Y)$ is the largest size of an increasing sequence in $Y$, and $\loss(Y) = \hat s(Y) - \LIS(Y)$. Write $\loss_f = n - \LIS(f)$ and $\varepsilon_f = \loss_f/n$.
+
+The reduction uses one descent of the main paper, with universe $\mathbb{B}$, safety fraction $\mu$, grid precision $\alpha$, accuracy $\delta = \alpha^2/32$ and density threshold $\eta = 1/2$, under the standing assumptions $\mu \le 1/4$, $\alpha \le 1/4$ and $\delta \le \mu/4$. We import the following.
+
+\begin{fact}[Oracle; Proposition on the oracle in the main paper]\label{fact:oracle}
+  On boxes $B \subseteq \mathbb{B}$ the oracle returns EXACT (all points of $\st(B,\mathbb{B})$, exactly when $\hat w(B) \le \omega = \lceil 2/(\eta\delta)\rceil$), or DENSE, with size estimates (O1) and grids $G_\alpha(B,\mathbb{B})$ with properties (G1)--(G4). A correct answer is never SPARSE here, since $\hat w(B,\mathbb{B}) = \hat w(B)$. A DENSE answer certifies $\hat w(B) \ge 1/\delta$. One call makes $O(\delta^{-2}\log n)$ queries. In particular (G3): for every increasing sequence $L'$ of points of $B$, some gridchain of $G_\alpha(B,\mathbb{B})$ contains all but at most $\alpha\,\hat w(B)$ points of $L'$.
+\end{fact}
+
+\begin{fact}[Splitter guarantee]\label{fact:splitters}
+  Let $x$ be a $\mu$-splitter of $G_\alpha(H,\mathbb{B})$. For every index interval $I \subseteq 1(H)$ with $1(x)$ as an endpoint, at most $\mu\,\hat w(I,\mathbb{B}) + 2\alpha\,\hat w(H)$ points of $\st(I,\mathbb{B})$ violate $x$.
+\end{fact}
+
+\begin{fact}[Dichotomy]\label{fact:dichotomy}
+  If $G_\alpha(B,\mathbb{B})$ has no $\mu$-splitter, every gridchain $\mathcal{G}$ of it satisfies $\hat s(\mathcal{G}) \le (1 - \mu/2 + \mu^2 + 2\alpha)\,\hat w(B)$.
+\end{fact}
+
+\begin{fact}[Execution tree and descent]\label{fact:tree}
+  Fix correct oracle answers; this fails with probability at most $\delta$ when $n > \omega$, and when $n \le \omega$ the answer at $\mathbb{B}$ is EXACT. Then the boxes at which the descent can stop, the \emph{terminal boxes}, form a chain spanning $\mathbb{B}$. Each splitter $x$ is a corner of exactly two terminal boxes, and every other corner of a terminal box is a corner of $\mathbb{B}$. Every root-to-leaf path has at most $D \le 3\mu^{-1}\log n$ split nodes. For a splitter $x$, let $h(x)$ be the width of the box in which it was found, and set $h = 0$ at the corners of $\mathbb{B}$. Then
+  \begin{equation}\label{eq:leak-sum}
+    \sum_{B\text{ terminal}}\big(h(x_B) + h(y_B)\big) \;\le\; 2Dn,
+  \end{equation}
+  where $x_B$ and $y_B$ are the bottom-left and top-right corners of $B$. Finally, if the output at every terminal box lies in $[0,1]$, then the expected output $\mathbb{E}[\mathrm{out}]$ of the descent satisfies
+  \begin{equation}\label{eq:walk}
+    \Big|\, n\,\mathbb{E}[\mathrm{out}] - \sum_{B\text{ terminal}} \hat w(B)\,\mathbb{E}[\mathrm{out}_B] \,\Big| \;\le\; 3\delta D n,
+  \end{equation}
+  where $\mathrm{out}_B$ is the output of the call reached at $B$.
+\end{fact}
+
+%==============================================================
+\section{Loss-form estimators}\label{sec:lossform}
+
+\begin{definition}[Loss-form estimator]\label{def:lossform}
+  Let $\lambda \ge 0$ and $x \in (0,1]$. A \emph{loss-form estimator with loss coefficient $\lambda$ and accuracy $x$} is a randomized algorithm $A$ that, given query access to an array $g$ of $N \le n$ distinct numbers, returns a number $A(g) \in [0,N]$ with
+  \begin{equation}\label{eq:lossform}
+    \LIS(g) - \lambda\,\loss(g) - x N \;\le\; \mathbb{E}[A(g)] \;\le\; \LIS(g) + \lambda\,\loss(g) + x N.
+  \end{equation}
+  We write $T_A(\lambda, x)$ for the largest number of queries it makes on an array of length at most $n$.
+\end{definition}
+
+An \emph{additive estimator with accuracy $x$} is a loss-form estimator with loss coefficient $0$ and accuracy $x$. The loss-form estimators of the main paper satisfy the stronger one-sided version of \eqref{eq:lossform}, with no loss term in the upper bound. We allow it in the upper bound because the estimator produced in Theorem~\ref{thm:reduction} has it, and we want the reduction to accept its own output as input.
+
+%==============================================================
+\section{The reduction}\label{sec:reduction}
+
+\paragraph{The array of a box.} For a box $B$, let $g_B$ be the array on the indices of $B$, of length $\hat w(B)$, with $g_B(i) = f(i)$ if $f(i) \in 2(B)$, and $g_B(i) = b - i$ otherwise, where $b$ is the bottom side of $B$. A query to $g_B$ is one query to $f$. The entries of the second kind are distinct, lie below all entries of the first kind and decrease with $i$, so an increasing sequence of $g_B$ contains at most one of them. Hence
+\begin{equation}\label{eq:gB}
+  \LIS(B) \;\le\; \LIS(g_B) \;\le\; \LIS(B) + 1.
+\end{equation}
+
+\paragraph{The algorithm.} Fix $\gamma, \varepsilon \in (0,1]$ and a loss-form estimator $A$ with loss coefficient at most $\gamma/8$ and accuracy $\gamma^2/256$. Set
+\begin{equation}\label{eq:params}
+  \mu = \frac{\gamma}{4}, \qquad \alpha = \frac{\varepsilon\gamma}{1000\log n}, \qquad \delta = \frac{\alpha^2}{32}, \qquad \eta = \frac12 .
+\end{equation}
+These satisfy the standing assumptions of Section~\ref{sec:setting}. The procedure $\REst(B)$ is given in Algorithm~\ref{alg:rest}. The final estimate $X$ is $n$ times the average of $m$ independent runs of $\REst(\mathbb{B})$.
+
+\begin{algorithm}[htb]
+  \caption{$\REst(B)$, for a box $B \subseteq \mathbb{B}$. Output: a number in $[0,1]$.}\label{alg:rest}
+  \begin{algorithmic}[1]
+    \State Call the oracle on $(B,\mathbb{B})$.
+    \If{the answer is EXACT}
+    \State \Return $\LIS(B)/\hat w(B)$ \Comment{$0$ if $\hat w(B) = 0$}
+    \EndIf
+    \State Search the gridpoints of $G_\alpha(B,\mathbb{B})$ for a $\mu$-splitter.
+    \If{there is no $\mu$-splitter}
+    \State \Return $A(g_B)/\hat w(B)$ \Comment{the only call of the black box}
+    \EndIf
+    \State $x \gets$ the $\mu$-splitter of smallest index, ties broken by value
+    \State With probability $\min\big(1,\ w(\BL(B,x),\mathbb{B})/w(B,\mathbb{B})\big)$: \Return $\REst(\BL(B,x))$
+    \State Otherwise: \Return $\REst(\TR(B,x))$
+  \end{algorithmic}
+\end{algorithm}
+
+This is the descent of the main paper with $\Terminal$ replaced by one call of $A$. The black box is called with loss coefficient $\gamma/8$ and accuracy $\gamma^2/256$, independent of $\varepsilon$. Only the grid precision $\alpha$ of the descent depends on $\varepsilon$, and the descent costs polynomially in $1/\alpha$.
+
+%==============================================================
+\section{Analysis}\label{sec:analysis}
+
+Fix correct oracle answers as in Fact~\ref{fact:tree}, and a longest increasing subsequence $L$ of $f$. For a terminal box $B$ with corners $x_B$ and $y_B$, let
+\begin{itemize}
+  \item $N_B$ be the number of points of $\st(B,\mathbb{B})$ that are not in $L$, so that $\sum_B N_B = \loss_f$, and
+  \item $\leak(B) = 3\alpha\big(h(x_B) + h(y_B)\big)$.
+\end{itemize}
+
+\begin{lemma}[Terminal boxes are locally far from sorted]\label{lem:local}
+  Let $B$ be a terminal box.
+  \begin{itemize}
+    \item[(a)] At most $(\gamma/3)\,N_B + \leak(B)$ points of $L$ lie in $\st(B,\mathbb{B})$ but not in $B$.
+    \item[(b)] If $B$ has no $\mu$-splitter, then $\hat w(B) \le \dfrac{128}{3\gamma}\big(N_B + \leak(B)\big)$.
+  \end{itemize}
+\end{lemma}
+
+\begin{proof}
+  (a) The points of $L$ in the strip below $B$ violate $x_B$. Let $S$ be the index interval from the column line of $x_B$ to the last of these points. Its strip contains these points, say $\ell$ of them, and some number $k$ of points not in $L$. If $x_B$ is a corner of $\mathbb{B}$, then $\ell = 0$. Otherwise, Fact~\ref{fact:splitters} applied in the box where $x_B$ was found gives $\ell \le \mu(\ell + k) + 2\alpha\,h(x_B)$. So
+  \[
+    \ell \;\le\; \frac{\mu}{1-\mu}\,k + \frac{2}{1-\mu}\,\alpha\,h(x_B) \;\le\; \frac{\gamma}{3}\,k + 3\alpha\,h(x_B),
+  \]
+  since $\mu = \gamma/4 \le 1/4$. The same holds above $B$ with $y_B$. The two index intervals are disjoint, because every point of $L$ below $B$ precedes every point of $L$ above $B$. So the two values of $k$ add up to at most $N_B$.
+
+  (b) Let $\mathcal{G}_B$ be the gridchain of $G_\alpha(B,\mathbb{B})$ given by (G3) for $L \cap B$. By Fact~\ref{fact:dichotomy}, at least $(\mu/2 - \mu^2 - 2\alpha)\,\hat w(B) \ge (\gamma/16 - 2\alpha)\,\hat w(B)$ points of the strip lie outside $\mathcal{G}_B$. Each such point either is not in $L$, at most $N_B$ points; or is in $L$ but not in $B$, at most $(\gamma/3)N_B + \leak(B)$ points by (a); or is in $L \cap B$ but outside $\mathcal{G}_B$, at most $\alpha\,\hat w(B)$ points by (G3). Hence
+  \[
+    \Big(\frac{\gamma}{16} - 3\alpha\Big)\hat w(B) \;\le\; \frac43\big(N_B + \leak(B)\big).
+  \]
+  Since $\alpha \le \gamma/1000$, the left side is at least $(\gamma/32)\,\hat w(B)$.
+\end{proof}
+
+Part (b) is where the dichotomy enters. A box with no splitter has local loss at least about a $\gamma$ fraction of its width, even when $\varepsilon_f$ is tiny. So an additive error of order $\gamma^2$ times its width is a fraction $\gamma$ of its local loss.
+
+\begin{lemma}[One terminal box]\label{lem:onebox}
+  For every terminal box $B$,
+  \[
+    \LIS(B) - \frac{\gamma}{2}\,N_B - \leak(B) \;\le\; \hat w(B)\,\mathbb{E}[\mathrm{out}_B] \;\le\; \LIS(B) + \frac{\gamma}{2}\,N_B + \leak(B).
+  \]
+\end{lemma}
+
+\begin{proof}
+  For an EXACT box, $\hat w(B)\,\mathrm{out}_B = \LIS(B)$. Otherwise $B$ has no $\mu$-splitter and $\hat w(B)\,\mathrm{out}_B = A(g_B)$. We bound the two error terms of \eqref{eq:lossform} for $g_B$, whose length is $\hat w(B)$.
+
+  \emph{The loss term.} An increasing sequence of points of $B$ is an increasing sequence of $g_B$, so $\LIS(g_B) \ge |L \cap B|$. The strip of $B$ consists of $L \cap B$, the points of $L$ in the strip but not in $B$, and the $N_B$ points not in $L$. So, by Lemma~\ref{lem:local}(a),
+  \begin{equation}\label{eq:loss-gB}
+    \loss(g_B) \;=\; \hat w(B) - \LIS(g_B) \;\le\; N_B + \frac{\gamma}{3}N_B + \leak(B) \;\le\; \frac43 N_B + \leak(B).
+  \end{equation}
+  With loss coefficient at most $\gamma/8$, the loss term is at most $(\gamma/6)N_B + (\gamma/8)\leak(B)$.
+
+  \emph{The additive term and the rounding.} By \eqref{eq:gB}, $\LIS(g_B)$ is within $1$ of $\LIS(B)$. A DENSE answer gives $1 \le \delta\,\hat w(B)$. So the accuracy term and the rounding together are at most $(\gamma^2/256 + \delta)\,\hat w(B) \le (\gamma^2/128)\,\hat w(B)$, since $\delta \le \gamma^2/256$. By Lemma~\ref{lem:local}(b) this is at most $(\gamma/3)(N_B + \leak(B))$.
+
+  Adding the two terms, the error is at most $(\gamma/6 + \gamma/3)N_B + (\gamma/8 + \gamma/3)\leak(B) \le (\gamma/2)N_B + \leak(B)$ on either side.
+\end{proof}
+
+\begin{theorem}[From coefficient $\gamma/8$ and accuracy $\gamma^2/256$ to coefficient $\gamma$ and accuracy $\varepsilon$]\label{thm:reduction}
+  Let $A$ be a loss-form estimator with loss coefficient at most $\gamma/8$ and accuracy $\gamma^2/256$. With the parameters \eqref{eq:params}:
+  \begin{itemize}
+    \item[(a)] One run of $\REst(\mathbb{B})$ satisfies $\big|\,n\,\mathbb{E}[\REst(\mathbb{B})] - \LIS(f)\,\big| \le (5\gamma/6)\,\loss_f + \varepsilon n/4$. So $n\cdot\REst$ is a loss-form estimator with loss coefficient $\gamma$ and accuracy $\varepsilon$.
+    \item[(b)] For $p \in (0,1)$ and $m = \lceil 2\varepsilon^{-2}\ln(2/p)\rceil$ runs, with probability at least $1 - p$, $|X - \LIS(f)| \le \gamma\,\loss_f + \varepsilon n$.
+    \item[(c)] One run makes at most $T_A(\gamma/8, \gamma^2/256) + O\big(\varepsilon^{-4}\gamma^{-5}(\log n)^6\big)$ queries.
+  \end{itemize}
+\end{theorem}
+
+\begin{proof}
+  (a) First assume the oracle answers are correct. The strips of the terminal boxes partition the input points, so $\LIS(f) = |L| = \sum_B |L \cap \st(B,\mathbb{B})|$. In each strip, $L$ has at most $\LIS(B)$ points in $B$ and, by Lemma~\ref{lem:local}(a), at most $(\gamma/3)N_B + \leak(B)$ outside it. The terminal boxes form a chain spanning $\mathbb{B}$, so $\sum_B \LIS(B) \le \LIS(f)$. Together,
+  \begin{equation}\label{eq:sandwich-LIS}
+    \LIS(f) - \frac{\gamma}{3}\loss_f - \sum_B \leak(B) \;\le\; \sum_B \LIS(B) \;\le\; \LIS(f).
+  \end{equation}
+  Sum Lemma~\ref{lem:onebox} over the terminal boxes and insert \eqref{eq:sandwich-LIS}. By \eqref{eq:leak-sum}, $\sum_B \leak(B) \le 6\alpha D n$. So
+  \[
+    \LIS(f) - \frac{5\gamma}{6}\loss_f - 12\alpha D n \;\le\; \sum_B \hat w(B)\,\mathbb{E}[\mathrm{out}_B] \;\le\; \LIS(f) + \frac{\gamma}{2}\loss_f + 6\alpha D n.
+  \]
+  Every output lies in $[0,1]$ because $A(g_B) \in [0,\hat w(B)]$. So \eqref{eq:walk} moves the middle sum to $n\,\mathbb{E}[\REst(\mathbb{B})]$ at a cost of $3\delta D n$, and removing the assumption of correct answers costs at most $\delta n$.
+
+  We bound these error terms using $D \le 3\mu^{-1}\log n = 12\gamma^{-1}\log n$ and $\alpha = \varepsilon\gamma/(1000\log n)$. First, $12\alpha D \le 144\varepsilon/1000 \le \varepsilon/6$. Second, $\delta \le \alpha/128$, so $3\delta D + \delta \le (3D+1)\,\alpha/128 \le 37\varepsilon/128000 \le \varepsilon/12$. This proves (a).
+
+  (b) The outputs lie in $[0,1]$, so by Hoeffding's inequality the average of the $m$ runs is within $\varepsilon/2$ of $\mathbb{E}[\REst(\mathbb{B})]$ except with probability $2e^{-m\varepsilon^2/2} \le p$. Then $|X - \LIS(f)| \le (5\gamma/6)\loss_f + 3\varepsilon n/4$.
+
+  (c) A run makes at most one call of $A$, on an array of length at most $n$, and one descent. The descent visits at most $D + 1 \le 16\gamma^{-1}\log n$ boxes. By Fact~\ref{fact:oracle}, each oracle call makes $O(\delta^{-2}\log n) = O(\alpha^{-4}\log n) = O(\varepsilon^{-4}\gamma^{-4}(\log n)^5)$ queries.
+\end{proof}
+
+By Theorem~\ref{thm:reduction}(a), the reduction maps loss-form estimators to loss-form estimators. The black box is used at the fixed point $(\gamma/8, \gamma^2/256)$ whatever the target accuracy $\varepsilon$ is, and $\varepsilon$ is paid only by the descent, polynomially.
+
+%==============================================================
+\section{Distance to monotonicity}\label{sec:distance}
+
+\begin{corollary}[Distance to monotonicity]\label{cor:distance}
+  Assume $\varepsilon_f > 0$ and $n \ge 16$, let $\gamma \in (0,1]$, and let $A$ be a loss-form estimator with loss coefficient at most $\gamma/64$ and accuracy $\gamma^2/16384$. There is an algorithm that, with probability at least $1 - 1/n$, outputs $\varepsilon_{\mathrm{est}}$ with $\varepsilon_{\mathrm{est}} \le \varepsilon_f \le (1+\gamma)\,\varepsilon_{\mathrm{est}}$. It makes
+  \[
+    O\big(\gamma^{-2}\varepsilon_f^{-2}\log n\big)\cdot T_A\big(\gamma/64,\ \gamma^2/16384\big) \;+\; O\big(\gamma^{-11}\varepsilon_f^{-6}(\log n)^7\big)
+  \]
+  queries.
+\end{corollary}
+
+\begin{proof}
+  For $i = 1, 2, \dots$ let $\varepsilon_i = (\gamma/8)\,2^{-i}$. Round $i$ runs Theorem~\ref{thm:reduction}(b) with $\gamma/8$ in place of $\gamma$, accuracy $\varepsilon_i$ and failure probability $p = 1/n^2$; this calls $A$ with loss coefficient $\gamma/64$ and accuracy $\gamma^2/16384$. Let $X_i$ be its output, and $d_i = 1 - X_i/n$. Stop at the first $i$ with $d_i \ge 2\cdot 2^{-i}$, and output $\varepsilon_{\mathrm{est}} = d_i/(1+\gamma/4)$.
+
+  Assume every round succeeds, that is, $|X_i - \LIS(f)| \le (\gamma/8)\loss_f + \varepsilon_i n$. Dividing by $n$,
+  \begin{equation}\label{eq:trap}
+    \Big(1-\frac{\gamma}{8}\Big)\varepsilon_f - \varepsilon_i \;\le\; d_i \;\le\; \Big(1+\frac{\gamma}{8}\Big)\varepsilon_f + \varepsilon_i.
+  \end{equation}
+
+  \emph{Stopping is safe.} If the loop stops at round $i$, then by \eqref{eq:trap},
+  \[
+    (1+\gamma/8)\varepsilon_f \;\ge\; d_i - \varepsilon_i \;\ge\; (2 - \gamma/8)\,2^{-i} \;\ge\; (1+\gamma/8)\,2^{-i}.
+  \]
+  So $2^{-i} \le \varepsilon_f$ and $\varepsilon_i \le (\gamma/8)\varepsilon_f$. Then \eqref{eq:trap} gives $(1-\gamma/4)\varepsilon_f \le d_i \le (1+\gamma/4)\varepsilon_f$. The right side gives $\varepsilon_{\mathrm{est}} \le \varepsilon_f$. The left side gives $\varepsilon_f \le \varepsilon_{\mathrm{est}}(1+\gamma/4)/(1-\gamma/4) \le (1+\gamma)\varepsilon_{\mathrm{est}}$, since $(1+\gamma)(1-\gamma/4) \ge 1 + \gamma/2$ for $\gamma \le 1$.
+
+  \emph{The loop stops in time.} Let $j$ be the first $i \ge 1$ with $2^{-i} \le \varepsilon_f/4$. Then $\varepsilon_f \ge 4\cdot 2^{-j}$ and $2^{-j} > \varepsilon_f/8$. If the loop reaches round $j$, \eqref{eq:trap} gives $d_j \ge (7/8)\cdot 4\cdot 2^{-j} - (1/8)\cdot 2^{-j} \ge 2\cdot 2^{-j}$, so it stops. Hence at most $j < \log(8/\varepsilon_f) \le \log(8n)$ rounds run, each with $\varepsilon_i \ge \varepsilon_j > \gamma\varepsilon_f/64$.
+
+  \emph{Probability and cost.} All rounds succeed with probability at least $1 - \log(8n)/n^2 \ge 1 - 1/n$. Round $i$ makes $m_i = O(\varepsilon_i^{-2}\log n)$ runs. By Theorem~\ref{thm:reduction}(c) with $\gamma/8$ in place of $\gamma$, each run costs $T_A(\gamma/64, \gamma^2/16384) + O(\varepsilon_i^{-4}\gamma^{-5}(\log n)^6)$. Both parts of the cost of a round grow at least geometrically in $i$, by factors of about $4$ and $64$. So rounds $1$ to $j$ together cost $O(1)$ times round $j$. Insert $\varepsilon_j > \gamma\varepsilon_f/64$.
+\end{proof}
+
+\paragraph{Instances.} One run of each estimator of the main paper satisfies Definition~\ref{def:lossform}. Run once on the bounding box of $g$, the invariant of its corollary on iterating the levels gives \eqref{eq:lossform} with the target coefficient and slack at most a quarter of the target accuracy, and with no loss term in the upper bound. Its cost is $(R+1)^K S_{\mathrm{descent}}$ from the proof of the corresponding theorem, without the $m$ runs. At loss coefficient $\Theta(\gamma)$ and accuracy $\Theta(\gamma^2)$:
+\begin{itemize}
+  \item loss form, Section on the loss-based analysis: $T_A = (\gamma^{-1}\log n)^{O(\gamma^{-1}\log(1/\gamma))}$;
+  \item loss form, two-stage walk: $T_A = (1/\gamma)^{O(\gamma^{-2}\log(1/\gamma))}\cdot(\log n)^7$;
+  \item additive, loss coefficient $0$, at accuracy $\Theta(\gamma^2)$: $T_A = (\gamma^{-1}\log n)^{O(\gamma^{-2})}$, or $(1/\gamma)^{O(\gamma^{-4})}\cdot(\log n)^7$ for the two-stage walk.
+\end{itemize}
+Inserting these into Corollary~\ref{cor:distance} gives Table~\ref{tab:bounds}. The polynomial term $\gamma^{-11}\varepsilon_f^{-6}(\log n)^7$ is absorbed in every row.
+
+\begin{table}[htb]
+  \centering
+  \caption{Queries for a $(1+\gamma)$-approximation of $\varepsilon_f$.}\label{tab:bounds}
+  \begin{tabular}{@{}lll@{}}
+    \toprule
+    & $\log n$ in the exponent & absolute exponent of $\log n$ \\
+    \midrule
+    Loss form run directly on $f$ & $(\gamma^{-1}\varepsilon_f^{-1}\log n)^{O(\gamma^{-1}\log(1/\gamma))}$ & $(\gamma^{-1}\varepsilon_f^{-1})^{O(\gamma^{-2}\log(1/\gamma))}(\log n)^8$ \\
+    Reduction, additive black box & $(\gamma^{-1}\log n)^{O(\gamma^{-2})}\,\varepsilon_f^{-6}$ & $(1/\gamma)^{O(\gamma^{-4})}\,\varepsilon_f^{-6}(\log n)^8$ \\
+    Reduction, loss-form black box & $(\gamma^{-1}\log n)^{O(\gamma^{-1}\log(1/\gamma))}\,\varepsilon_f^{-6}$ & $(1/\gamma)^{O(\gamma^{-2}\log(1/\gamma))}\,\varepsilon_f^{-6}(\log n)^8$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+The last row is the best in both columns. Compared with the first row, $\varepsilon_f$ leaves the exponent. Compared with the second, the exponent in $\gamma$ is that of the loss form instead of the additive form at accuracy $\gamma^2$. With the level-dependent safety fraction of the remark after the main theorem in loss form, the first column improves to exponent $O(1/\gamma)$.
+
+%==============================================================
+\section{Converting an additive black box into a loss-form one}\label{sec:conversion}
+
+An additive estimator is a loss-form estimator with loss coefficient $0$, so Theorem~\ref{thm:reduction} applies to it directly.
+
+\begin{corollary}[Additive to loss form]\label{cor:conversion}
+  Let $A$ be an additive estimator with accuracy $\gamma^2/256$. Then one run of $\REst(\mathbb{B})$, multiplied by $n$, is a loss-form estimator with loss coefficient $\gamma$ and accuracy $\varepsilon$, for every $\varepsilon \in (0,1]$. It makes $T_A(0, \gamma^2/256) + O(\varepsilon^{-4}\gamma^{-5}(\log n)^6)$ queries.
+\end{corollary}
+
+So an additive estimator can be used as a black box to get a loss form. The cost of the conversion is the squaring: additive accuracy $\Theta(\gamma^2)$ buys loss coefficient $\gamma$. In exchange, the additive accuracy $\varepsilon$ of the result enters only polynomially.
+
+\begin{remark}[Iterating the conversion does not help]\label{rem:iterate}
+  The output of Corollary~\ref{cor:conversion} can be fed back into Theorem~\ref{thm:reduction}. But the reduction needs its black box at loss coefficient $\Theta(\gamma)$ and accuracy $\Theta(\gamma^2)$, and the converted estimator at that point costs $T_A(0, \Theta(\gamma^2))$ again. So the $\gamma$-dependence of anything obtained from an additive black box is that of the additive estimator at accuracy $\Theta(\gamma^2)$. Doing better requires a black box that is natively loss-form, such as the boosting of the main paper with the primary error measured against the loss.
+\end{remark}
+
+\begin{remark}[Why $\gamma^2$ and not a smaller power]\label{rem:square}
+  The accuracy asked of the black box is the product of two factors.
+  \begin{itemize}
+    \item \emph{The local loss of a box with no splitter.} By Lemma~\ref{lem:local}(b), this is about a $\mu$ fraction of its width.
+    \item \emph{The multiplicative target.} The error must be a $\gamma$ fraction of that local loss.
+  \end{itemize}
+  The safety fraction cannot exceed about $\gamma$, because the points of $L$ lost at the cuts are about a $\mu$ fraction of the points not in $L$ nearby (Lemma~\ref{lem:local}(a)), and they too must be a $\gamma$ fraction of the loss. The dichotomy is tight up to constants: a box can have no $\mu$-splitter while its local loss is $\Theta(\mu)$ times its width, for example a sorted box with violations at density about $\mu$. If every terminal box looks like that, even the requirement summed over all terminal boxes needs additive accuracy $\Theta(\gamma\mu) = \Theta(\gamma^2)$. So, for this reduction and an additive black box, a power of $\gamma$ below $2$ does not suffice. A loss-form black box avoids the issue: its loss term is handled by \eqref{eq:loss-gB} directly, and only its additive part has to be $\Theta(\gamma^2)$, which costs only a factor $(1/\gamma)^{O(1)}$ in the base.
+\end{remark}
+
+\end{document}
